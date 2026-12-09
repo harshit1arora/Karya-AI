@@ -5,5 +5,6 @@ import {WorkerHome} from "@/components/WorkerHome";
 export default async function Home(){
  const worker=currentWorker();if(!worker) redirect("/login");
  const profile=await profileFor(worker.id);if(!profile) redirect("/setup");
- return <WorkerHome name={worker.name} profile={profile}/>;
+ const number=process.env.BOLNA_INBOUND_NUMBER?.trim();
+ return <WorkerHome callNumber={number && /^\+[1-9]\d{6,14}$/.test(number)?number:undefined} name={worker.name} profile={profile}/>;
 }
