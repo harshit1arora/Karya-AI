@@ -6,8 +6,6 @@ A multilingual voice & vision copilot that guides a frontline worker through one
 checklist task, captures evidence, validates observations deterministically, and produces a
 review-ready dossier for a qualified human.
 
-Built for **EY Techathon 7.0 — Challenge II: AI for Every Worker (Problem Statement 2)**.
-
 Three principles are enforced in the code, not just the copy:
 
 1. **Speak naturally in your own language.** Indian-language and Hindi–English code-mixed speech.
