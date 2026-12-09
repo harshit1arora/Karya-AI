@@ -10,7 +10,7 @@ import "./screens.css";
 import { Providers } from "@/components/Providers";
 
 export const metadata: Metadata = {
-  title: "KAARYA AI â€” Every worker. Every language. Every task.",
+  title: "Karya AI",
   description:
     "Multilingual voice & vision copilot that guides frontline workers through a prescribed task, captures evidence, validates observations and produces a review-ready dossier. AI assists; qualified humans decide.",
 };
