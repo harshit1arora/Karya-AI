@@ -285,6 +285,7 @@ export default function CopilotPage() {
       <small className="section-label">{task.synthetic?"Practice checklist":"Field checklist"} · Step {step.order} of {TASK_PACK.steps.length}</small>
       <h1>{lang==="hi-IN"?step.titleHi:step.title}</h1>
       <p>{lang==="hi-IN"?step.instructionHi:step.instruction}</p>
+      {task.changeRequest?.stepId===step.id&&<p className="latest-note"><strong>Reviewer requested:</strong> {task.changeRequest.note}</p>}
       {checks.length>0&&<ul className="step-needs" aria-label="Step requirements">{checks.map((c,i)=><li key={i}><span aria-label={c.done?"Complete":"Needed"}>{c.done?"✓":"○"}</span>{c.label}</li>)}</ul>}
       {step.evidenceRequired.length>0&&<Button variant="secondary" onClick={()=>setCaptureOpen(true)}><Camera size={16}/>Capture evidence</Button>}
       <div className="space-y-3">

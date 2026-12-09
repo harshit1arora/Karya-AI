@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import {
   ArrowLeft,
   BadgeCheck,
@@ -47,6 +47,7 @@ function Section({
 }
 
 export default function DossierPage() {
+  const router=useRouter();
   const params = useParams<{ id: string }>();
   const tasks = useAppStore((s) => s.tasks);
   const setTaskState = useAppStore((s) => s.setTaskState);
@@ -148,7 +149,7 @@ export default function DossierPage() {
       <section><h2>What you recorded</h2>{!recorded.length&&<p>No observations recorded yet.</p>}<dl>{recorded.map(f=>{const v=task.fields[f.id];return <div key={f.id}><dt>{f.label}</dt><dd>{String(v.value)} {v.unit}{v.evidenceId&&attached.some(e=>e.id===v.evidenceId)&&<a href={"#attachment-"+v.evidenceId}>View source</a>}</dd></div>})}</dl></section>
       <section><h2>Attached evidence <small>({attached.length})</small></h2>{!attached.length&&<p>No evidence attached yet.</p>}{attached.map(e=><details key={e.id} id={"attachment-"+e.id}><summary>{e.label} <small>· {e.type}</small></summary>{e.dataUrl&&["photo","document"].includes(e.type)&&<img src={e.dataUrl} alt={e.label}/>}<p>{e.transcript||e.notes||e.label}</p><small>Quality: {e.quality}</small></details>)}</section>
       <section><h2>{sent?"Issues in this report":"What needs attention"}</h2>{issues.length===0?<p>No issues flagged by the task checks.</p>:<ul>{issues.map(o=><li key={o.ruleId}><strong>{o.reason||o.description}</strong><p>{o.resolution}</p>{!sent&&<Link href={o.stepId?"/app/copilot":"/app/validation"} onClick={()=>revisit(o.stepId)}>Check {o.stepId?"step":"issue"} →</Link>}</li>)}</ul>}</section>
-      {sent?<p role="status">{task.state==="Reviewed"?"Reviewed":"Submitted for review"}</p>:<button className="worker-button" onClick={()=>{setTaskState(task.id,"Expert Review");notify("Submitted for expert review","ok");}}>Submit for review <Send size={16}/></button>}</div>
+      {sent?<p role="status">{task.state==="Reviewed"?"Reviewed":"Submitted for review"}</p>:<button className="worker-button" onClick={()=>{setTaskState(task.id,"Expert Review");notify("Report submitted for review","ok");router.push("/app");}}>Submit for review <Send size={16}/></button>}</div>
       <details className="report-extra"><summary>Full dossier and export options</summary>
       {/* toolbar */}
       <div className="no-print flex flex-wrap items-center gap-2">

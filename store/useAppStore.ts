@@ -63,7 +63,7 @@ export interface AppState {
   setCurrentStep: (taskId: string, stepId: string) => void;
   createEscalation: (taskId: string, payload: { request: string; qualification: string; reason: string }) => void;
   reviewerSignOff: (taskId: string, payload: { conclusion: string; remarks: string; name: string; qualification: string }) => void;
-  reviewerReturn: (taskId: string, note: string) => void;
+  reviewerReturn: (taskId: string, note: string, stepId:string) => void;
   setTaskState: (taskId: string, state: WorkflowState) => void;
   resetDemo: () => void;
 }
@@ -685,13 +685,16 @@ export const useAppStore = create<AppState>()(
           }),
         })),
 
-      reviewerReturn: (taskId, note) =>
+      reviewerReturn: (taskId, note, stepId) =>
         set((s) => ({
           tasks: s.tasks.map((t) => {
             if (t.id !== taskId) return t;
             return {
               ...t,
               state: "In Progress",
+              currentStepId: stepId,
+              stepStatus: {...t.stepStatus,[stepId]:"in-progress"},
+              changeRequest: {note,stepId},
               escalations: t.escalations.map((e) =>
                 e.status === "open" || e.status === "under-review"
                   ? { ...e, status: "returned" as const, reviewerRemarks: note }
@@ -715,6 +718,7 @@ export const useAppStore = create<AppState>()(
               ? {
                   ...t,
                   state,
+                  changeRequest: state==="Expert Review"?undefined:t.changeRequest,
                   audit: [
                     ...t.audit,
                     auditEvent(t.assignee, "worker", "State change", { from: t.state, to: state }),

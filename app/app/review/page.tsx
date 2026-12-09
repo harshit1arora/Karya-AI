@@ -28,6 +28,7 @@ const QUALIFICATIONS = [
   "Finance / claims reviewer",
 ];
 
+import { getPack as reviewPack } from "@/lib/taskpack";
 export default function ReviewPage() {
   const tasks = useAppStore((s) => s.tasks);
   const role = useAppStore((s) => s.role);
@@ -36,7 +37,7 @@ export default function ReviewPage() {
   const returnTask = useAppStore((s) => s.reviewerReturn);
   const notify = useAppStore((s) => s.notify);
 
-  const pending = tasks.filter((t) => t.escalations.some((e) => e.status === "open" || e.status === "under-review"));
+  const pending = tasks.filter((t) => t.state==="Expert Review" || t.escalations.some((e) => e.status === "open" || e.status === "under-review"));
   const [selectedId, setSelectedId] = useState<string>(pending[0]?.id ?? tasks[0]?.id ?? "");
   const task = tasks.find((t) => t.id === selectedId) ?? tasks[0];
 
@@ -45,6 +46,7 @@ export default function ReviewPage() {
   const [conclusion, setConclusion] = useState("");
   const [remarks, setRemarks] = useState("");
 
+  const [fixStep,chooseStep]=useState("");
   const isReviewer = role === "reviewer";
   const escalation = task?.escalations.find((e) => e.status === "open" || e.status === "under-review");
 
@@ -275,6 +277,7 @@ export default function ReviewPage() {
                     className="mt-1"
                   />
                 </label>
+                <label>Step to correct <select value={fixStep||task.currentStepId} onChange={e=>chooseStep(e.target.value)}>{reviewPack(task.packId).steps.map(s=><option key={s.id} value={s.id}>{s.title}</option>)}</select></label>
                 <div className="flex flex-wrap items-center gap-2">
                   <Button
                     variant="primary"
@@ -290,9 +293,9 @@ export default function ReviewPage() {
                   <Button
                     variant="secondary"
                     size="sm"
-                    disabled={!isReviewer}
+                    disabled={!isReviewer || !remarks.trim()}
                     onClick={() => {
-                      returnTask(task.id, remarks || "Additional evidence requested.");
+                      returnTask(task.id, remarks.trim(), fixStep||task.currentStepId);
                       notify("Task returned to the worker", "warn");
                     }}
                   >
