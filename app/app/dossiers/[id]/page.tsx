@@ -132,8 +132,24 @@ export default function DossierPage() {
 
   const photos = task.evidence.filter((e) => e.type === "photo" && !e.supersededBy);
 
+  const attached=task.evidence.filter(e=>!e.supersededBy);
+  const recorded=TASK_PACK.fields.filter(f=>task.fields[f.id]?.value!=null);
+  const issues=outcomes.filter(o=>o.result==="fail" || o.result==="warn");
+  const sent=["Expert Review","Reviewed"].includes(task.state);
+  function revisit(stepId?:string){
+    if(!task)return;
+    const store=useAppStore.getState();
+    store.setActiveTask(task.id);
+    if(stepId)store.setCurrentStep(task.id,stepId);
+  }
   return (
     <div className="space-y-3">
+      <div className="worker-report no-print"><small className="section-label">{task.synthetic?"Practice report":"Field report"} · {task.site}</small><h1>{task.title}</h1>
+      <section><h2>What you recorded</h2>{!recorded.length&&<p>No observations recorded yet.</p>}<dl>{recorded.map(f=>{const v=task.fields[f.id];return <div key={f.id}><dt>{f.label}</dt><dd>{String(v.value)} {v.unit}{v.evidenceId&&attached.some(e=>e.id===v.evidenceId)&&<a href={"#attachment-"+v.evidenceId}>View source</a>}</dd></div>})}</dl></section>
+      <section><h2>Attached evidence <small>({attached.length})</small></h2>{!attached.length&&<p>No evidence attached yet.</p>}{attached.map(e=><details key={e.id} id={"attachment-"+e.id}><summary>{e.label} <small>· {e.type}</small></summary>{e.dataUrl&&["photo","document"].includes(e.type)&&<img src={e.dataUrl} alt={e.label}/>}<p>{e.transcript||e.notes||e.label}</p><small>Quality: {e.quality}</small></details>)}</section>
+      <section><h2>{sent?"Issues in this report":"What needs attention"}</h2>{issues.length===0?<p>No issues flagged by the task checks.</p>:<ul>{issues.map(o=><li key={o.ruleId}><strong>{o.reason||o.description}</strong><p>{o.resolution}</p>{!sent&&<Link href={o.stepId?"/app/copilot":"/app/validation"} onClick={()=>revisit(o.stepId)}>Check {o.stepId?"step":"issue"} →</Link>}</li>)}</ul>}</section>
+      {sent?<p role="status">{task.state==="Reviewed"?"Reviewed":"Submitted for review"}</p>:<button className="worker-button" onClick={()=>{setTaskState(task.id,"Expert Review");notify("Submitted for expert review","ok");}}>Submit for review <Send size={16}/></button>}</div>
+      <details className="report-extra"><summary>Full dossier and export options</summary>
       {/* toolbar */}
       <div className="no-print flex flex-wrap items-center gap-2">
         <Link href="/app/dossiers">
@@ -152,17 +168,7 @@ export default function DossierPage() {
           <Button size="sm" variant="secondary" onClick={exportJson}>
             <FileJson size={12} /> Export JSON
           </Button>
-          <Button
-            size="sm"
-            variant="primary"
-            disabled={task.state === "Expert Review" || task.state === "Reviewed"}
-            onClick={() => {
-              setTaskState(task.id, "Expert Review");
-              notify("Submitted for expert review", "ok");
-            }}
-          >
-            <Send size={12} /> Submit for review
-          </Button>
+
         </div>
       </div>
 
@@ -521,6 +527,7 @@ export default function DossierPage() {
           dependency, and the A4 layout is fixed in <code className="font-mono text-[10.5px]">app/globals.css</code>.
         </span>
       </Card>
+      </details>
     </div>
   );
 }
