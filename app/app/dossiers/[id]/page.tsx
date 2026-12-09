@@ -151,7 +151,16 @@ export default function DossierPage() {
       <section><h2>What you recorded</h2>{!recorded.length&&<p>No observations recorded yet.</p>}<dl>{recorded.map(f=>{const v=task.fields[f.id];return <div key={f.id}><dt>{f.label}</dt><dd>{String(v.value)} {v.unit}{v.evidenceId&&attached.some(e=>e.id===v.evidenceId)&&<a href={"#attachment-"+v.evidenceId}>View source</a>}</dd></div>})}</dl></section>
       <section><h2>Attached evidence <small>({attached.length})</small></h2>{!attached.length&&<p>No evidence attached yet.</p>}{attached.map(e=><details key={e.id} id={"attachment-"+e.id}><summary>{e.label} <small>· {e.type}</small></summary>{e.dataUrl&&["photo","document"].includes(e.type)&&<img src={e.dataUrl} alt={e.label}/>}<p>{e.transcript||e.notes||e.label}</p><small>Quality: {e.quality}</small></details>)}</section>
       <section><h2>{sent?"Issues in this report":"What needs attention"}</h2>{issues.length===0?<p>No issues flagged by the task checks.</p>:<ul>{issues.map(o=><li key={o.ruleId}><strong>{o.reason||o.description}</strong><p>{o.resolution}</p>{!sent&&<Link href={o.stepId?"/app/copilot":"/app/validation"} onClick={()=>revisit(o.stepId)}>Check {o.stepId?"step":"issue"} →</Link>}</li>)}</ul>}</section>
-      {sent?<p role="status">{task.state==="Reviewed"?"Reviewed":"Submitted for review"}</p>:<button className="worker-button" onClick={()=>{setTaskState(task.id,"Expert Review");notify("Report submitted for review","ok");router.push("/app");}}>Submit for review <Send size={16}/></button>}</div>
+      {sent?<p role="status">{task.state==="Reviewed"?"Reviewed":"Submitted for review"}</p>:<button className="worker-button" disabled={saving} onClick={async ()=>{
+        setSaving(true);setError("");
+        try{
+          const r=await fetch("/api/reports",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"submit",id:task.id,version:task.sharedVersion,task})});
+          if(!r.ok)throw Error(r.status===413?"Attachments exceed the upload limit.":"Report could not be saved. Refresh and try again.");
+          const saved=await r.json();
+          useAppStore.setState(s=>({tasks:s.tasks.map(t=>t.id===task.id?saved.task:t)}));
+          notify("Report submitted for review","ok");router.push("/app");
+        }catch(err){setError(err instanceof Error?err.message:"Submission failed.");}finally{setSaving(false);}
+      }}>Submit for review <Send size={16}/></button>}{submitError&&<p role="alert">{submitError}</p>}</div>
       <details className="report-extra"><summary>Full dossier and export options</summary>
       {/* toolbar */}
       <div className="no-print flex flex-wrap items-center gap-2">
