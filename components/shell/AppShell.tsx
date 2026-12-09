@@ -1,36 +1,18 @@
 "use client";
-
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { AudioLines } from "lucide-react";
-import { Sidebar } from "./Sidebar";
-import { TopBar } from "./TopBar";
-import { MobileNav } from "./MobileNav";
+import { ChevronDown, LogOut } from "lucide-react";
+import { Brand } from "@/components/Brand";
+import { NAV } from "@/lib/nav";
+import { t } from "@/lib/i18n";
+import { useAppStore } from "@/store/useAppStore";
 
-export function AppShell({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
-  const showFab = !pathname.startsWith("/app/copilot");
-
-  return (
-    <div className="min-h-screen bg-bg">
-      <div className="brand-rule fixed inset-x-0 top-0 z-40 h-[2px]" aria-hidden />
-      <Sidebar />
-      <div className="lg:pl-[248px]">
-        <TopBar />
-        <main className="mx-auto w-full max-w-[1500px] px-4 pb-24 pt-4 lg:px-6 lg:pb-10">{children}</main>
-      </div>
-      <MobileNav />
-
-      {showFab ? (
-        <Link
-          href="/app/copilot"
-          aria-label="Open voice copilot"
-          className="fixed bottom-[74px] right-4 z-30 grid h-12 w-12 place-items-center rounded-full bg-primary text-primary-fg shadow-pop transition-transform hover:scale-105 lg:bottom-6 lg:right-6 no-print"
-        >
-          <span className="absolute inset-0 animate-pulse-ring rounded-full bg-primary/40" />
-          <AudioLines size={19} />
-        </Link>
-      ) : null}
-    </div>
-  );
+export function AppShell({ children, name }: { children: React.ReactNode; name: string }) {
+  const path = usePathname();
+  const menu = useRef<HTMLDetailsElement>(null);
+  const lang = useAppStore(s=>s.voice.lang);
+  useEffect(()=>{ menu.current?.removeAttribute("open"); },[path]);
+  return <><header className="worker-header no-print"><div><Link href="/app"><Brand/></Link><nav aria-label="Workspace">{[["/app","Home"],["/app/tasks","Tasks"]].map(([url,label])=><Link key={url} href={url} aria-current={path===url?"page":undefined}>{label}</Link>)}
+  <details ref={menu} onKeyDown={e=>{if(e.key==="Escape"){menu.current?.removeAttribute("open");menu.current?.querySelector("summary")?.focus();}}}><summary>More <ChevronDown size={14}/></summary><div className="worker-menu"><strong>{name}</strong>{NAV.slice(2).map(({href,key,icon:Icon})=><Link href={href} key={href}><Icon size={16}/>{t(key,lang)}</Link>)}<form method="post" action="/api/logout"><button><LogOut size={16}/>Log out</button></form></div></details></nav></div></header><aside className="work-rail no-print"><Link href="/app"><Brand/></Link><nav aria-label="Worker tools">{NAV.slice(0,4).map(({href,key,icon:Icon})=><Link key={href} href={href} aria-current={path===href?"page":undefined}><Icon size={17}/>{t(key,lang)}</Link>)}</nav><Link className="rail-settings" href="/app/settings">Settings</Link></aside><main className="work-content mx-auto w-full max-w-[1280px] px-4 py-6 sm:px-8 lg:py-10">{children}</main></>;
 }

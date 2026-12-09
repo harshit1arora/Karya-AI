@@ -1,3 +1,4 @@
+import { currentWorker } from "@/lib/account";
 import { NextResponse } from "next/server";
 
 export const runtime = "nodejs";
@@ -13,6 +14,7 @@ export const dynamic = "force-dynamic";
  * empty transcript. It never invents words the worker did not say.
  */
 export async function POST(req: Request) {
+  if (!currentWorker()) return NextResponse.json({error: "Login required"}, {status: 401});
   const t0 = Date.now();
   const key = process.env.SARVAM_API_KEY;
 

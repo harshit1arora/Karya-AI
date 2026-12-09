@@ -1,0 +1,17 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { ArrowRight, Mic, Camera, ClipboardCheck } from "lucide-react";
+import { currentWorker } from "@/lib/account";
+import { Brand } from "@/components/Brand";
+
+const errors: Record<string,string> = { fields: "Check your details and try again.", exists: "An account already uses this email. Choose Log in.", credentials: "Check your email and password and try again.", service: "Sign-in is temporarily unavailable. Please try again." };
+export default function Login({ searchParams }: { searchParams: { mode?: string; error?: string } }) {
+  if (currentWorker()) redirect("/app");
+  const signup = searchParams.mode === "signup";
+  return <main className="entry"><div className="entry-frame"><aside className="field-cover"><Brand/><div className="cover-story"><div className="voice-strip" aria-hidden>{[12,24,38,21,54,76,42,61,28,47,72,96,54,32,61,82,44,25,50,31,16].map((v,i)=><i key={i} style={{height:v+"%"}}/>)}</div><h2>Fieldwork, one step at a time.</h2><p>Speak your notes, capture evidence and finish your checklist in one place.</p></div><div className="cover-icons" aria-hidden><Mic/><Camera/><ClipboardCheck/></div></aside>
+  <section className="entry-form"><div className="mobile-brand"><Brand/></div><div className="switcher">{[["login","Log in"],["signup","Sign up"]].map(([mode,label])=><Link key={mode} href={"/login?mode="+mode} aria-current={(signup ? "signup":"login")===mode?"page":undefined}>{label}</Link>)}</div>
+  <h1>{signup?"Create your account":"Welcome back"}</h1><p>{signup?"Set up your worker workspace.":"Log in to pick up your next task."}</p>
+  <form action="/api/account" method="post" key={signup?"signup":"login"}><input type="hidden" name="mode" value={signup?"signup":"login"}/>{signup&&<label>Your name<input autoComplete="name" name="name" required maxLength={80}/></label>}
+  <label>Email address<input name="email" type="email" autoComplete="email" required maxLength={254}/></label><label>Password<input type="password" name="password" autoComplete={signup?"new-password":"current-password"} required minLength={signup?10:1} maxLength={256}/></label>{signup&&<small>Use at least 10 characters.</small>}
+  {searchParams.error&&<p role="alert" className="text-critical">{errors[searchParams.error]}</p>}<button className="worker-button">{signup?"Create account":"Log in"}<ArrowRight size={18}/></button></form></section></div></main>;
+}

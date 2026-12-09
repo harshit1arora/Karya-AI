@@ -10,6 +10,10 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@fontsource-variable/inter-tight": "^5.3.1",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@fontsource/instrument-serif": "^5.3.1",
+    "@vercel/blob": "^2.9.0",
     "clsx": "2.1.1",
     "framer-motion": "11.11.9",
     "lucide-react": "0.451.0",

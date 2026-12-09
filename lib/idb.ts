@@ -1,7 +1,7 @@
 // Minimal IndexedDB wrapper for evidence blobs and offline drafts.
 // Guarded so it is a no-op during SSR.
 
-const DB_NAME = "kaarya-ai";
+import { workspaceKey } from "./workspace-key";
 const DB_VERSION = 1;
 const STORE = "blobs";
 
@@ -13,7 +13,7 @@ function open(): Promise<IDBDatabase> {
   }
   if (dbPromise) return dbPromise;
   dbPromise = new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    const req = indexedDB.open("kaarya-work-" + workspaceKey(), DB_VERSION);
     req.onupgradeneeded = () => {
       const db = req.result;
       if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE);

@@ -1,5 +1,6 @@
 "use client";
 
+import { workspaceKey } from "@/lib/workspace-key";
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { TASK_PACK, getField, getPack } from "@/lib/taskpack";
@@ -727,7 +728,7 @@ export const useAppStore = create<AppState>()(
       },
     }),
     {
-      name: "kaarya-ai-v1",
+      name: "kaarya-work-" + workspaceKey(),
       storage: createJSONStorage(() => localStorage),
       partialize: (s) => ({
         tasks: s.tasks.map((t) => ({
