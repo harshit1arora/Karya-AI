@@ -6,6 +6,7 @@ import "@fontsource-variable/jetbrains-mono/wght.css";
 import "./worker.css";
 import "./reference.css";
 import "./product.css";
+import "./screens.css";
 import { Providers } from "@/components/Providers";
 
 export const metadata: Metadata = {

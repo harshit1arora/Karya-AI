@@ -25,6 +25,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     try {
       const saved = localStorage.getItem("karya-display-theme");
       if (saved === "dark" || saved === "light") useAppStore.getState().setTheme(saved);
+      else if (!location.pathname.startsWith("/app")) useAppStore.setState({theme:"dark"});
     } catch {}
     void boot();
   }, [boot]);
