@@ -213,7 +213,10 @@ export const useAppStore = create<AppState>()(
       },
 
       setRole: (role) => set({ role }),
-      setTheme: (theme) => set({ theme }),
+      setTheme: (theme) => {
+        try { localStorage.setItem("karya-display-theme", theme); } catch {}
+        set({ theme });
+      },
       setVoice: (v) => set((s) => ({ voice: { ...s.voice, ...v } })),
       setLang: (lang) => set((s) => ({ voice: { ...s.voice, lang } })),
       setOnline: (online) => set({ online }),

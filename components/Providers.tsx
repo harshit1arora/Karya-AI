@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 function applyTheme(theme: "light" | "dark") {
   const el = document.documentElement;
   el.classList.toggle("dark", theme === "dark");
+  el.style.colorScheme = theme;
 }
 
 export function Providers({ children }: { children: React.ReactNode }) {
@@ -21,6 +22,10 @@ export function Providers({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
 
   useEffect(() => {
+    try {
+      const saved = localStorage.getItem("karya-display-theme");
+      if (saved === "dark" || saved === "light") useAppStore.getState().setTheme(saved);
+    } catch {}
     void boot();
   }, [boot]);
 
