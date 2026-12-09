@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, AudioLines, Camera, ClipboardCheck, FileSearch, ListChecks, MessagesSquare, ScanLine, ShieldCheck } from "lucide-react";
+import { ArrowRight, ArrowUp, AudioLines, Camera, ClipboardCheck, FileSearch, ListChecks, MessagesSquare, ScanLine, ShieldCheck } from "lucide-react";
 import { Brand } from "./Brand";
 const steps = [
  {icon:ListChecks,title:"Open a task",text:"Choose an assigned inspection. The checklist shows which readings and photos to collect."},
@@ -22,5 +22,5 @@ export function ProductGuide(){
  <section className="product-section review-story"><div className="field-photo" role="img" aria-label="Industrial fieldwork"/><article><small className="section-label">Worker and reviewer</small><h2>When a reading needs a second look.</h2><p>A motor sounds unusual. The worker records the noise, photographs the gauge and flags the discrepancy. The reviewer gets both observations with the question that needs a decision.</p><Link href="/login" className="text-link">Open your workspace <ArrowRight size={16}/></Link></article></section>
  <section id="faq" className="product-section faq-section"><div><small className="section-label">FAQ</small><h2>Questions field workers ask.</h2></div><div>{questions.map(([q,a])=><details key={q}><summary>{q}</summary><p>{a}</p></details>)}</div></section>
  <section className="signup-band"><div><h2>Ready for your next inspection?</h2><Link className="worker-button" href="/login?mode=signup">Create a worker account <ArrowRight size={17}/></Link></div></section>
- <footer className="site-footer"><div><Brand/><p>Voice and vision for fieldwork.</p></div><nav aria-label="Product links"><strong>Explore</strong><a href="#preview">Workspace preview</a><a href="#workflow">How it works</a><a href="#features">Features</a></nav><nav aria-label="Project links"><strong>Project</strong><a href="#faq">FAQ</a></nav><nav aria-label="Account links"><strong>Workspace</strong><Link href="/login">Log in</Link><Link href="/login?mode=signup">Create account</Link></nav></footer></>;
+ <footer className="site-footer"><div><Brand/><p>Voice and vision for fieldwork.</p></div><nav aria-label="Product links"><strong>Explore</strong><a href="#preview">Workspace preview</a><a href="#workflow">How it works</a><a href="#features">Features</a><a href="#faq">FAQ</a></nav><nav aria-label="Account links"><strong>Workspace</strong><Link href="/login">Log in</Link><Link href="/login?mode=signup">Create account</Link></nav><a className="footer-up" href="#page-top"><ArrowUp size={16}/>Back to top</a></footer></>;
 }
