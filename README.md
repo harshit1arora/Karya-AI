@@ -1,4 +1,4 @@
-# KAARYA AI — कार्य AI
+# KARYA AI — कार्य AI
 
 **Every worker. Every language. Every task.**
 
