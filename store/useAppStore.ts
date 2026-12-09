@@ -1,6 +1,7 @@
 "use client";
 
 import { workspaceKey } from "@/lib/workspace-key";
+import { requirements } from "@/lib/step-requirements";
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { TASK_PACK, getField, getPack } from "@/lib/taskpack";
@@ -565,6 +566,7 @@ export const useAppStore = create<AppState>()(
             if (t.id !== taskId) return t;
             const pack = getPack(t.packId);
             const idx = pack.steps.findIndex((x) => x.id === stepId);
+            if(idx<0 || t.currentStepId!==stepId || requirements(t,pack.steps[idx]).some(c=>!c.done)) return t;
             const nextStep = pack.steps[idx + 1];
             return {
               ...t,

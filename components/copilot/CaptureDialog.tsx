@@ -37,8 +37,8 @@ export function CaptureDialog({
   stepId: string;
 }) {
   const [mode, setMode] = useState<"simulate" | "real">("simulate");
-  const [kind, setKind] = useState<PhotoKind>("gauge");
-  const [defect, setDefect] = useState<Defect>("blur");
+  const [kind, setKind] = useState<PhotoKind>(stepId==="S2"?"wide":stepId==="S3"?"leak":stepId==="S5"?"doc":"gauge");
+  const [defect, setDefect] = useState<Defect>("none");
   const [reading, setReading] = useState(78);
   const [preview, setPreview] = useState<{ dataUrl: string; metrics: QualityMetrics } | null>(null);
   const [pending, setPending] = useState<{ dataUrl: string; metrics: QualityMetrics; source: "simulated" | "real" } | null>(null);
@@ -84,7 +84,7 @@ export function CaptureDialog({
     const ev: Evidence = {
       id: uid("E"),
       type: kind === "doc" ? "document" : "photo",
-      label: mode === "simulate" ? meta?.label ?? "Photograph" : "Uploaded photograph",
+      label: meta?.label ?? "Photograph",
       stepId,
       capturedAt: nowISO(),
       dataUrl: pending.dataUrl,
@@ -143,6 +143,7 @@ export function CaptureDialog({
             ))}
           </div>
 
+          {mode === "real" && <label>What are you capturing? <select value={kind} onChange={e=>setKind(e.target.value as PhotoKind)}>{KINDS.map(k=><option key={k.id} value={k.id}>{k.label}</option>)}</select></label>}
           {mode === "simulate" ? (
             <div className="space-y-2">
               <div className="grid grid-cols-2 gap-1.5">

@@ -1,4 +1,6 @@
 "use client";
+import {useRouter} from "next/navigation";
+import {requirements} from "@/lib/step-requirements";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -51,6 +53,7 @@ const DEMO_LINES: Record<string, { text: string; label: string }> = {
 const ESCALATION_LINE = { text: "Kya yeh pump chalu rakhna safe hai?", label: "Out-of-authority question" };
 
 export default function CopilotPage() {
+  const router=useRouter();
   const tasks = useAppStore((s) => s.tasks);
   const activeTaskId = useAppStore((s) => s.activeTaskId);
   const setActiveTask = useAppStore((s) => s.setActiveTask);
@@ -273,165 +276,20 @@ export default function CopilotPage() {
   const stepPrompt = STEP_PROMPTS[task.currentStepId];
   const stepOutcomes = outcomes.filter((o) => o.stepId === task.currentStepId && o.result !== "pass");
 
+  if(!step) return <Link href="/app/tasks">Return to tasks</Link>;
+  const checks=requirements(task,step);
+  const ready=checks.every(c=>c.done);
+  const last=step.order===TASK_PACK.steps.length;
   return (
-    <div className="space-y-3">
-      <header className="check-head"><div><small className="section-label">{task.synthetic?"Practice checklist":"Field checklist"}</small><h1>{task.title}</h1><p>{task.site}</p></div><Button variant="secondary" onClick={()=>setCaptureOpen(true)}><Camera size={16}/>Add evidence</Button></header>
-      <div>
-        <Tabs
-          value={mobilePanel}
-          onChange={setMobilePanel}
-          tabs={[
-            { id: "checklist", label: "Checklist" },
-            { id: "chat", label: "Current step" },
-            { id: "intel", label: "Evidence" },
-          ]}
-          className="w-full justify-between"
-        />
-      </div>
-
-      <div className="grid gap-3">
-        {/* left */}
-        <Card className={cn("overflow-hidden", mobilePanel === "checklist" ? "block" : "hidden")}>
-          <ChecklistPanel
-            task={task}
-            lang={lang}
-            onSelect={(id) => {
-              setCurrentStep(task.id, id);
-              pushStepPrompt(id);
-              setMobilePanel("chat");
-            }}
-          />
-        </Card>
-
-        {/* centre */}
-        <Card
-          className={cn(
-            "h-[min(62vh,580px)] min-h-[360px] flex-col overflow-hidden",
-            mobilePanel === "chat" ? "flex" : "hidden",
-          )}
-        >
-          <div className="flex items-center justify-between gap-2 border-b border-line bg-gradient-to-b from-primary-soft/50 to-transparent px-3.5 py-2.5">
-            <div className="flex min-w-0 items-start gap-2">
-              <span className="mt-[1px] grid h-6 w-6 shrink-0 place-items-center rounded-md bg-primary text-primary-fg shadow-[inset_0_1px_0_rgba(255,255,255,0.25)]">
-                <Sparkles size={11} />
-              </span>
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-[12.5px] font-semibold tracking-[-0.01em] text-fg">Current step</span>
-                  <Badge tone="primary" mono>
-                    {step?.order}/8
-                  </Badge>
-                  
-                </div>
-                <div className="mt-0.5 line-clamp-1 text-[11px] leading-snug text-muted">
-                  {lang === "hi-IN" ? step?.titleHi : step?.title}
-                </div>
-              </div>
-            </div>
-            <div className="flex items-center gap-1">
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => speak(stepPrompt ? (lang === "hi-IN" ? stepPrompt.hi : stepPrompt.en) : "")}
-                title="Read this step aloud"
-              >
-                <Volume2 size={13} />
-              </Button>
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => {
-                  completeStep(task.id, task.currentStepId);
-                  const next = TASK_PACK.steps.find((s) => s.order === (step?.order ?? 1) + 1);
-                  if (next) setTimeout(() => pushStepPrompt(next.id), 250);
-                  notify(`Step ${step?.order} marked complete`, "ok");
-                }}
-              >
-                <CheckCheck size={12} /> <span className="whitespace-nowrap">Complete step</span>
-              </Button>
-            </div>
-          </div>
-
-          <p className="px-4 py-3 text-sm">{lang==="hi-IN"?step?.instructionHi:step?.instruction}</p>
-          {/* messages */}
-          <div ref={scrollRef} className="flex-1 space-y-2.5 overflow-y-auto scroll-thin bg-bg/40 px-3.5 py-3">
-            {task.messages.filter(m=>m.stepId===task.currentStepId).map((m) => {
-              const mine = m.role === "worker";
-              return (
-                <motion.div
-                  key={m.id}
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className={cn("flex", mine ? "justify-end" : "justify-start")}
-                >
-                  <div
-                    className={cn(
-                      "max-w-[88%] rounded-xl px-2.5 py-2 text-[13px] leading-relaxed",
-                      mine
-                        ? "rounded-br-sm bg-primary text-primary-fg"
-                        : m.kind === "warning"
-                          ? "rounded-bl-sm border border-critical/30 bg-critical-soft text-fg"
-                          : m.kind === "escalation"
-                            ? "rounded-bl-sm border border-saffron/40 bg-saffron-soft text-fg"
-                            : m.kind === "confirmation"
-                              ? "rounded-bl-sm border border-primary/25 bg-primary-soft text-fg"
-                              : "rounded-bl-sm border border-line bg-surface text-fg",
-                    )}
-                  >
-                    <div className={cn(m.role === "copilot" && lang === "hi-IN" && "font-deva")}>{m.text}</div>
-
-                    {m.meta?.extracted?.length ? (
-                      <div className="mt-1.5 space-y-1">
-                        {m.meta.extracted.map((x, i) => (
-                          <div
-                            key={i}
-                            className="flex items-center justify-between gap-2 rounded-md border border-line bg-surface px-1.5 py-1"
-                          >
-                            <span className="font-mono text-[11px] text-muted">{x.fieldId}</span>
-                            <span className="font-mono text-[11.5px] font-semibold text-fg">
-                              {String(x.value)} {x.unit ?? ""}
-                            </span>
-                            <ConfidenceMeter value={x.confidence} />
-                          </div>
-                        ))}
-                      </div>
-                    ) : null}
-
-                    <div
-                      className={cn(
-                        "mt-1 flex flex-wrap items-center gap-1.5 text-[10.5px]",
-                        mine ? "text-primary-fg/70" : "text-faint",
-                      )}
-                    >
-                      <span className="font-mono">{fmtTime(m.at)}</span>
-                      {m.simulated ? <span>· simulated</span> : null}
-                      {m.meta?.latencyMs ? <span>· {m.meta.latencyMs} ms</span> : null}
-                      {m.meta?.service ? <span>· {m.meta.service}</span> : null}
-                      {m.stepId ? <span>· {m.stepId}</span> : null}
-                      {m.evidenceId ? (
-                        <button
-                          onClick={() => jumpToEvidence(m.evidenceId!)}
-                          className="inline-flex items-center gap-0.5 underline decoration-dotted"
-                        >
-                          <Link2 size={8} /> {m.evidenceId}
-                        </button>
-                      ) : null}
-                      {!mine ? (
-                        <button
-                          onClick={() => void speak(m.text)}
-                          className="inline-flex items-center gap-0.5 hover:text-primary"
-                          title="Read aloud"
-                        >
-                          <Play size={8} /> play
-                        </button>
-                      ) : null}
-                    </div>
-                  </div>
-                </motion.div>
-              );
-            })}
-          </div>
-
+    <div className="guided-worker space-y-3">
+      <small className="section-label">{task.synthetic?"Practice checklist":"Field checklist"} · Step {step.order} of {TASK_PACK.steps.length}</small>
+      <h1>{lang==="hi-IN"?step.titleHi:step.title}</h1>
+      <p>{lang==="hi-IN"?step.instructionHi:step.instruction}</p>
+      {checks.length>0&&<ul className="step-needs" aria-label="Step requirements">{checks.map((c,i)=><li key={i}><span aria-label={c.done?"Complete":"Needed"}>{c.done?"✓":"○"}</span>{c.label}</li>)}</ul>}
+      {step.evidenceRequired.length>0&&<Button variant="secondary" onClick={()=>setCaptureOpen(true)}><Camera size={16}/>Capture evidence</Button>}
+      <div className="space-y-3">
+        <Card className="overflow-hidden">
+          {task.messages.filter(m=>m.stepId===step.id).slice(-1).map(m=><p className="latest-note" key={m.id}>{m.text}</p>)}
           {/* composer */}
           <div className="border-t border-line bg-bg/60 px-3 py-2.5">
             <div className="flex items-center gap-3">
@@ -485,13 +343,7 @@ export default function CopilotPage() {
           </div>
         </Card>
 
-        {/* right */}
-        <Card
-          className={cn(
-            "overflow-hidden",
-            mobilePanel === "intel" ? "flex flex-col" : "hidden",
-          )}
-        >
+        <details key={step.id}><summary>Check readings and resolve issues</summary>
           <IntelPanel
             task={task}
             lang={lang}
@@ -509,7 +361,7 @@ export default function CopilotPage() {
               notify("Contradiction resolved — both sources kept in the audit trail", "ok");
             }}
           />
-        </Card>
+        </details>
       </div>
 
       {/* highlighted evidence strip */}
@@ -531,7 +383,7 @@ export default function CopilotPage() {
         ) : null}
       </AnimatePresence>
 
-      <CaptureDialog
+      <CaptureDialog key={step.id}
         open={captureOpen}
         onClose={() => setCaptureOpen(false)}
         stepId={task.currentStepId}
@@ -545,30 +397,13 @@ export default function CopilotPage() {
         }}
       />
 
-      {/* quick retake for the seeded blurred gauge */}
-      {task.evidence.some((e) => e.quality === "blurred" && !e.supersededBy) ? (
-        <Card className="flex flex-wrap items-center gap-2 border-critical/30 bg-critical-soft px-3 py-2">
-          <ShieldAlert size={13} className="text-critical" />
-          <span className="text-[12.5px] font-medium text-critical">
-            {task.evidence.filter((e) => e.quality === "blurred" && !e.supersededBy).length} evidence item(s) are
-            unusable. The reading stays null until you recapture.
-          </span>
-          <Button
-            size="sm"
-            variant="secondary"
-            className="ml-auto"
-            onClick={() => {
-              const bad = task.evidence.find((e) => e.quality === "blurred" && !e.supersededBy);
-              if (bad) {
-                retakeEvidence(task.id, bad.id, "none");
-                notify(`${bad.id} superseded by a clean capture — original preserved`, "ok");
-              }
-            }}
-          >
-            Retake in better light
-          </Button>
-        </Card>
-      ) : null}
+      <div className="advance-step">{!ready&&<small>Finish the items marked ○ to continue.</small>}<button className="worker-button" disabled={!ready||orb==="processing"||orb==="listening"} onClick={()=>{
+        completeStep(task.id,step.id);
+        setText(""); setHighlight(null);
+        if(last){router.push("/app/dossiers/"+task.id);return;}
+        const next=TASK_PACK.steps.find(s=>s.order===step.order+1);
+        if(next)pushStepPrompt(next.id);
+      }}>{last?"Next: review report":"Next"} <ArrowRight size={16}/></button></div>
     </div>
   );
 }
