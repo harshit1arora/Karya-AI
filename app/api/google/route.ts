@@ -15,7 +15,7 @@ export async function POST(req: NextRequest) {
     const ticket = await google.verifyIdToken({ idToken: credential, audience });
     const profile = ticket.getPayload();
     if (!profile?.sub || !profile.email_verified || !profile.email) return fail();
-    startSession(createHash("sha256").update("google:" + profile.sub).digest("hex"), (profile.name || profile.email).slice(0,80));
+    startSession(createHash("sha256").update("google:" + profile.sub).digest("hex"), (profile.name || profile.email).slice(0,80),profile.email);
     return NextResponse.redirect(new URL("/app", req.url), 303);
   } catch { return fail(); }
 }

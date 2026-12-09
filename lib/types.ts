@@ -252,6 +252,7 @@ export interface Task {
   escalations: Escalation[];
   messages: ChatMessage[];
   audit: AuditEvent[];
+  sharedVersion?:string;
   changeRequest?: {note:string;stepId:string};
   reviewer: {
     name?: string;

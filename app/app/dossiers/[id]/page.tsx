@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo,useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import {
@@ -47,6 +47,8 @@ function Section({
 }
 
 export default function DossierPage() {
+  const [saving,setSaving]=useState(false);
+  const [submitError,setError]=useState("");
   const router=useRouter();
   const params = useParams<{ id: string }>();
   const tasks = useAppStore((s) => s.tasks);

@@ -3,14 +3,14 @@ import { createHmac, timingSafeEqual } from "crypto";
 import { cookies } from "next/headers";
 
 export const lifetime = 60 * 60 * 24 * 7;
-type Session = { id: string; name: string; expires: number };
+type Session = { id: string; name: string; verifiedEmail?: string; expires: number };
 function sign(value: string) {
   const secret = process.env.BLOB_READ_WRITE_TOKEN;
   if (!secret) throw new Error("Account storage is unavailable");
   return createHmac("sha256", secret).update("karya-session-v1/" + value).digest("hex");
 }
-export function startSession(id: string, name: string) {
-  const payload = Buffer.from(JSON.stringify({ id, name, expires: Date.now() + lifetime * 1000 })).toString("base64url");
+export function startSession(id: string, name: string, verifiedEmail?:string) {
+  const payload = Buffer.from(JSON.stringify({ id, name, verifiedEmail, expires: Date.now() + lifetime * 1000 })).toString("base64url");
   cookies().set("worker_space", id, { sameSite: "lax", path: "/", maxAge: lifetime });
   cookies().set("worker_session", payload + "." + sign(payload), { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: lifetime });
 }
