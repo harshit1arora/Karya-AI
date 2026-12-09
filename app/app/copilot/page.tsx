@@ -275,65 +275,23 @@ export default function CopilotPage() {
 
   return (
     <div className="space-y-3">
-      {/* header */}
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <h1 className="text-[16px] font-semibold tracking-[-0.01em] text-fg">
-              {task.code} · {task.title}
-            </h1>
-            <Badge tone={summary.blocking ? "critical" : "success"}>{summary.blocking} blocking</Badge>
-            <Badge tone="saffron">synthetic</Badge>
-          </div>
-          <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 text-[12px] text-muted">
-            <span>{task.site}</span>
-            <span>·</span>
-            <span className="font-mono">{lang}</span>
-            <span>·</span>
-            <span className={liveApi ? "text-success" : "text-faint"}>
-              {liveApi ? "Sarvam live API" : "demo pipeline (labelled)"}
-            </span>
-          </div>
-        </div>
-        <div className="ml-auto flex flex-wrap items-center gap-1.5">
-          <select
-            aria-label="Active task"
-            value={task.id}
-            onChange={(e) => setActiveTask(e.target.value)}
-            className="h-8 rounded-lg border border-line bg-surface px-2 text-[12.5px] text-fg"
-          >
-            {tasks.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.code} — {t.title}
-              </option>
-            ))}
-          </select>
-          <Button size="sm" variant="secondary" onClick={() => void runGuidedDemo()}>
-            <CirclePlay size={13} /> Guided demo
-          </Button>
-          <Button size="sm" variant="primary" onClick={() => setCaptureOpen(true)}>
-            <Camera size={13} /> Capture evidence
-          </Button>
-        </div>
-      </div>
-
-      {/* mobile tabs */}
-      <div className="lg:hidden">
+      <header className="check-head"><div><small className="section-label">{task.synthetic?"Practice checklist":"Field checklist"}</small><h1>{task.title}</h1><p>{task.site}</p></div><Button variant="secondary" onClick={()=>setCaptureOpen(true)}><Camera size={16}/>Add evidence</Button></header>
+      <div>
         <Tabs
           value={mobilePanel}
           onChange={setMobilePanel}
           tabs={[
             { id: "checklist", label: "Checklist" },
-            { id: "chat", label: "Copilot" },
+            { id: "chat", label: "Current step" },
             { id: "intel", label: "Evidence" },
           ]}
           className="w-full justify-between"
         />
       </div>
 
-      <div className="grid gap-3 lg:h-[calc(100dvh-160px)] lg:grid-cols-[256px_minmax(0,1fr)_330px]">
+      <div className="grid gap-3">
         {/* left */}
-        <Card className={cn("overflow-hidden lg:block", mobilePanel === "checklist" ? "block" : "hidden")}>
+        <Card className={cn("overflow-hidden", mobilePanel === "checklist" ? "block" : "hidden")}>
           <ChecklistPanel
             task={task}
             lang={lang}
@@ -348,7 +306,7 @@ export default function CopilotPage() {
         {/* centre */}
         <Card
           className={cn(
-            "flex h-[calc(100dvh-268px)] min-h-[420px] flex-col overflow-hidden lg:h-auto lg:min-h-[520px] lg:flex",
+            "h-[min(62vh,580px)] min-h-[360px] flex-col overflow-hidden",
             mobilePanel === "chat" ? "flex" : "hidden",
           )}
         >
@@ -359,11 +317,11 @@ export default function CopilotPage() {
               </span>
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[12.5px] font-semibold tracking-[-0.01em] text-fg">Guided copilot</span>
+                  <span className="text-[12.5px] font-semibold tracking-[-0.01em] text-fg">Current step</span>
                   <Badge tone="primary" mono>
                     {step?.order}/8
                   </Badge>
-                  <Badge tone="neutral">step-bound</Badge>
+                  
                 </div>
                 <div className="mt-0.5 line-clamp-1 text-[11px] leading-snug text-muted">
                   {lang === "hi-IN" ? step?.titleHi : step?.title}
@@ -394,9 +352,10 @@ export default function CopilotPage() {
             </div>
           </div>
 
+          <p className="px-4 py-3 text-sm">{lang==="hi-IN"?step?.instructionHi:step?.instruction}</p>
           {/* messages */}
           <div ref={scrollRef} className="flex-1 space-y-2.5 overflow-y-auto scroll-thin bg-bg/40 px-3.5 py-3">
-            {task.messages.map((m) => {
+            {task.messages.filter(m=>m.stepId===task.currentStepId).map((m) => {
               const mine = m.role === "worker";
               return (
                 <motion.div
@@ -510,39 +469,14 @@ export default function CopilotPage() {
                     <Send size={12} />
                   </Button>
                 </div>
-                <div className="mt-1.5 flex flex-wrap gap-1">
-                  {DEMO_LINES[task.currentStepId] ? (
-                    <button
-                      onClick={() => submitUtterance(task.id, DEMO_LINES[task.currentStepId].text, { simulated: true })}
-                      className="rounded-md border border-line bg-surface px-1.5 py-0.5 text-[10.5px] font-medium text-muted transition-colors hover:border-primary/40 hover:text-primary"
-                    >
-                      <Mic size={8} className="mr-0.5 inline" />
-                      {DEMO_LINES[task.currentStepId].label}
-                    </button>
-                  ) : null}
-                  <button
-                    onClick={() => submitUtterance(task.id, ESCALATION_LINE.text, { simulated: true })}
-                    className="rounded-md border border-saffron/40 bg-saffron-soft px-1.5 py-0.5 text-[10.5px] text-[#9a3412] hover:opacity-80 dark:text-saffron"
-                  >
-                    <ShieldAlert size={8} className="mr-0.5 inline" />
-                    {ESCALATION_LINE.label}
-                  </button>
-                  <Link
-                    href="/app/validation"
-                    className="rounded-md border border-line bg-bg px-1.5 py-0.5 text-[10.5px] text-muted hover:text-fg"
-                  >
-                    <Info size={8} className="mr-0.5 inline" />
-                    validation
-                  </Link>
-                </div>
               </div>
             </div>
             <div className="mt-1.5 flex items-center gap-2 text-[10.5px] text-faint">
               <Languages size={9} />
               <span>
                 {liveApi
-                  ? "Sarvam saaras:v4 transcribes your audio; the extractor is deterministic."
-                  : "Demo pipeline: the scripted utterance for this step is transcribed, then run through the deterministic extractor."}
+                  ? "Speak or type your observation."
+                  : "Practice mode uses sample audio. You can also type a note."}
               </span>
               {stepOutcomes.length ? (
                 <span className="ml-auto shrink-0 text-critical">{stepOutcomes.length} open in this step</span>
@@ -554,7 +488,7 @@ export default function CopilotPage() {
         {/* right */}
         <Card
           className={cn(
-            "overflow-hidden lg:flex lg:flex-col",
+            "overflow-hidden",
             mobilePanel === "intel" ? "flex flex-col" : "hidden",
           )}
         >

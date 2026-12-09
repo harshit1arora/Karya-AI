@@ -7,7 +7,7 @@ export const questions = [
  {key:"input", title:"How do you prefer to record observations?", choices:["Speak a note","Type a note"]},
  {key:"guidance", title:"How much guidance would you like?", choices:["Guide me step by step","Keep it brief"]}
 ] as const;
-export type Profile = Record<typeof questions[number]["key"], string>;
+export type Profile = Record<typeof questions[number]["key"], string> & {displayName?:string};
 export const profileFor=cache(async (id:string):Promise<Profile|null>=>{
  const result=await get("profiles/"+id+".json",{access:"private",useCache:false});
  return result?.stream ? await new Response(result.stream).json() : null;

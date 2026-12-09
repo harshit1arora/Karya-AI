@@ -7,5 +7,5 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
   if (!worker) redirect("/login");
   const profile=await profileFor(worker.id);
   if (!profile) redirect("/setup");
-  return <AppShell name={worker.name} profile={profile} id={worker.id}>{children}</AppShell>;
+  return <AppShell name={profile.displayName || worker.name} profile={profile} id={worker.id}>{children}</AppShell>;
 }
