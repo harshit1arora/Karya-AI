@@ -8,7 +8,7 @@ import { useAppStore } from "@/store/useAppStore";
 import { NAV } from "@/lib/nav";
 import { t } from "@/lib/i18n";
 
-const sections = [["#preview","Preview"],["#workflow","How it works"],["#features","Features"],["#architecture","Architecture"],["#faq","FAQ"]];
+const sections = [["#preview","Preview"],["#workflow","How it works"],["#features","Features"],["#faq","FAQ"]];
 export function FloatingNav({worker}: {worker?:string}) {
  const pathname = usePathname();
  const menu = useRef<HTMLDetailsElement>(null);
