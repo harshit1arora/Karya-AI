@@ -1,0 +1,277 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* surfaces */
+  --bg: #f4f6fb;
+  --surface: #ffffff;
+  --elevated: #ffffff;
+  --line: #dfe5f0;
+  --line-strong: #c3cddf;
+
+  /* text — deliberately dark: near-black body, slate secondary, readable meta */
+  --fg: #0a0f1a;
+  --muted: #41506b;
+  --faint: #55647e;
+
+  /* brand — vivid blue */
+  --primary: #2563eb;
+  --primary-hover: #1d4ed8;
+  --primary-fg: #ffffff;
+  --primary-soft: #e8f0fe;
+
+  /* accent — bright orange (replaces the old violet) */
+  --violet: #0ea5e9;
+  --saffron: #f97316;
+  --saffron-soft: #fff1e6;
+
+  --success: #059669;
+  --success-soft: #e6f7f0;
+  --warning: #b45309;
+  --warning-soft: #fef3e2;
+  --critical: #dc2626;
+  --critical-soft: #feecec;
+
+  --grid: rgba(10, 15, 26, 0.05);
+
+  --shadow-1: 0 1px 2px rgba(10, 15, 26, 0.06), 0 1px 1px rgba(10, 15, 26, 0.04);
+  --shadow-2: 0 1px 2px rgba(10, 15, 26, 0.05), 0 12px 28px -18px rgba(10, 15, 26, 0.5);
+  --shadow-3: 0 2px 6px rgba(10, 15, 26, 0.07), 0 24px 60px -24px rgba(10, 15, 26, 0.5);
+  --inset-top: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  --rail: rgba(37, 99, 235, 0.1);
+}
+
+.dark {
+  --bg: #080e1b;
+  --surface: #101a2e;
+  --elevated: #16223a;
+  --line: #223050;
+  --line-strong: #33456b;
+
+  --fg: #f4f7fc;
+  --muted: #c2cee2;
+  --faint: #94a5c0;
+
+  --primary: #3b82f6;
+  --primary-hover: #60a5fa;
+  --primary-fg: #04101f;
+  --primary-soft: #16294a;
+
+  --violet: #38bdf8;
+  --saffron: #fb923c;
+  --saffron-soft: #3a2312;
+
+  --success: #34d399;
+  --success-soft: #0d2b23;
+  --warning: #fbbf24;
+  --warning-soft: #33260f;
+  --critical: #f87171;
+  --critical-soft: #3a1616;
+
+  --grid: rgba(255, 255, 255, 0.05);
+
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --shadow-2: 0 1px 2px rgba(0, 0, 0, 0.5), 0 16px 36px -22px rgba(0, 0, 0, 0.9);
+  --shadow-3: 0 2px 8px rgba(0, 0, 0, 0.55), 0 30px 70px -30px rgba(0, 0, 0, 0.95);
+  --inset-top: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --rail: rgba(59, 130, 246, 0.18);
+}
+
+* {
+  border-color: var(--line);
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-weight: 450;
+  font-feature-settings: "cv02", "cv03", "cv04", "ss01";
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Accessibility modes driven by data attributes on <html> */
+html[data-large-text="true"] {
+  font-size: 18px;
+}
+html[data-contrast="true"] {
+  --line: #94a3b8;
+  --line-strong: #475569;
+  --muted: #334155;
+}
+html[data-contrast="true"].dark {
+  --line: #64748b;
+  --line-strong: #94a3b8;
+  --muted: #cbd5e1;
+}
+html[data-reduced-motion="true"] *,
+html[data-reduced-motion="true"] *::before,
+html[data-reduced-motion="true"] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+}
+
+/* numeric tabular alignment for all data readouts */
+.tnum {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+/* thin dividers used in dense lists */
+.hairline {
+  border-color: color-mix(in srgb, var(--line) 70%, transparent);
+}
+
+::selection {
+  background: var(--primary);
+  color: var(--primary-fg);
+}
+
+/* Scrollbars */
+.scroll-thin::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.scroll-thin::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+  border-radius: 999px;
+}
+.scroll-thin::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* brand signature: a 2px blue→orange rule used at the top of the app shell */
+.brand-rule {
+  background: linear-gradient(90deg, var(--primary) 0%, var(--violet) 45%, var(--saffron) 100%);
+}
+
+.brand-text {
+  background: linear-gradient(94deg, #1d4ed8 0%, var(--primary) 30%, #0ea5e9 66%, #ea580c 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.hero-glow {
+  background:
+    radial-gradient(38% 44% at 12% 8%, rgba(37, 99, 235, 0.16), transparent 70%),
+    radial-gradient(34% 40% at 88% 12%, rgba(249, 115, 22, 0.14), transparent 72%),
+    radial-gradient(50% 50% at 50% 100%, rgba(14, 165, 233, 0.08), transparent 70%);
+}
+.dark .hero-glow {
+  background:
+    radial-gradient(38% 44% at 12% 8%, rgba(59, 130, 246, 0.22), transparent 70%),
+    radial-gradient(34% 40% at 88% 12%, rgba(251, 146, 60, 0.16), transparent 72%),
+    radial-gradient(50% 50% at 50% 100%, rgba(56, 189, 248, 0.1), transparent 70%);
+}
+
+/* elevation helpers */
+.elev-1 {
+  box-shadow: var(--shadow-1);
+}
+.elev-2 {
+  box-shadow: var(--shadow-2), var(--inset-top);
+}
+.elev-3 {
+  box-shadow: var(--shadow-3), var(--inset-top);
+}
+.card-lift {
+  transition: box-shadow 180ms ease, transform 180ms ease, border-color 180ms ease;
+}
+.card-lift:hover {
+  box-shadow: var(--shadow-3), var(--inset-top);
+  border-color: var(--line-strong);
+  transform: translateY(-1px);
+}
+.rail-active {
+  box-shadow: inset 2px 0 0 var(--primary);
+}
+
+.grid-bg {
+  background-image: linear-gradient(to right, var(--grid) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid) 1px, transparent 1px);
+  background-size: 44px 44px;
+}
+
+.glass {
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  backdrop-filter: saturate(1.4) blur(14px);
+}
+
+.focus-ring:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* Skeleton */
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: var(--line);
+}
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--surface) 60%, transparent),
+    transparent
+  );
+  animation: shimmer 1.6s infinite;
+}
+
+@keyframes shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+/* Dossier print / PDF */
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm 12mm;
+  }
+  html,
+  body {
+    background: #fff !important;
+    color: #000 !important;
+    font-size: 10.5pt;
+  }
+  .no-print,
+  nav,
+  aside,
+  header.appbar,
+  button {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+  .print-page {
+    box-shadow: none !important;
+    border: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    break-inside: auto;
+  }
+  .print-break {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  a[href]::after {
+    content: "";
+  }
+}
+.print-only {
+  display: none;
+}
