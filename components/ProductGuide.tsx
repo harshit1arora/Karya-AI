@@ -1,3 +1,4 @@
+import { ReviewExamples } from "./ReviewExamples";
 import { WorkflowGallery } from "./WorkflowGallery";
 import Link from "next/link";
 import { ArrowRight, ArrowUp } from "lucide-react";
@@ -13,6 +14,7 @@ const questions=[
 export function ProductGuide(){
  return <>
  <WorkflowGallery/>
+ <ReviewExamples/>
  <section id="faq" className="product-section faq-section"><div><small className="section-label">FAQ</small><h2>Questions field workers ask.</h2></div><div>{questions.map(([q,a])=><details key={q}><summary>{q}</summary><p>{a}</p></details>)}</div></section>
  <section className="signup-band"><div><h2>Ready for your next inspection?</h2><Link className="worker-button" href="/login?mode=signup">Create a worker account <ArrowRight size={17}/></Link></div></section>
  <footer className="site-footer"><div><Brand/><p>Voice and vision for fieldwork.</p></div><nav aria-label="Product links"><strong>Explore</strong><a href="#preview">Workspace preview</a><a href="#workflow">How it works</a><a href="#features">Features</a><a href="#faq">FAQ</a></nav><nav aria-label="Account links"><strong>Workspace</strong><Link href="/login">Log in</Link><Link href="/login?mode=signup">Create account</Link></nav><a className="footer-up" href="#page-top"><ArrowUp size={16}/>Back to top</a></footer></>;
