@@ -4,8 +4,21 @@ out
 .env.local
 .env
 *.log
+.data
+backend/.data/
+backend/.venv/
+backend/__pycache__/
+backend/**/__pycache__/
+backend/.pytest_cache/
+backend/kaarya-dev.db
+backend/migration-check*.db
+backend/.deps/
+.npm-cache/
+*.tsbuildinfo
 .DS_Store
 next-env.d.ts
 
 .vercel
 .env*
+!.env.example
+!backend/.env.example
