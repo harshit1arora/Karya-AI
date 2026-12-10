@@ -114,6 +114,11 @@ def evaluate(task: Task, pack: TaskPackSpec) -> list[dict]:
                 if task.step_status.get(dep) != "completed":
                     add(f"dependency/{step.id}/{dep}", "dependency", "fail", f"Step {dep} must be completed first", step=step.id)
 
+    for evidence in task.evidence:
+        if evidence.status == "processing" and not evidence.superseded_by:
+            add(f"processing/{evidence.id}", "evidence", "fail",
+                "Evidence extraction must finish before review", [evidence.id], evidence.step_id)
+
     for conflict in task.conflicts:
         if not conflict.resolved_candidate_id:
             evidence_ids = [c.evidence_id for c in task.candidates if c.id in conflict.candidate_ids]

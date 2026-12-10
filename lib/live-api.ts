@@ -23,7 +23,7 @@ export interface LiveTask {
   version: number;
   synthetic: boolean;
   fields: Record<string, { fieldId: string; value: string | number | boolean | null; unit?: string; state: string; evidenceId?: string }>;
-  evidence: Array<{ id: string; stepId: string; type: string; label: string; quality: string; status: string; dataUrl?: string; transcript?: string; extracted?: Array<{ fieldId: string; value: string | number; confidence: number | null }> }>;
+  evidence: Array<{ id: string; stepId: string; type: string; label: string; quality: string; status: string; supersededBy?: string; dataUrl?: string; transcript?: string; extracted?: Array<{ fieldId: string; value: string | number; confidence: number | null }> }>;
   conflicts: Array<{ id: string; fieldId: string; resolved: boolean; values: Array<{ value: string | number; evidenceId: string; candidateId: string }> }>;
   escalations: Array<{ id: string; workerRequest: string; status: string }>;
   messages: Array<{ id: string; role: string; text: string }>;

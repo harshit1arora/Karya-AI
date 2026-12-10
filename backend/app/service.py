@@ -47,7 +47,9 @@ def get_task(db: Session, task_id: str, user: Profile, *, write: bool = False) -
         raise HTTPException(403, "Task is not assigned to this reviewer")
     if user.role not in ("worker", "reviewer", "admin"):
         raise HTTPException(403, "Task access denied")
-    if write and user.role == "worker" and task.state in ("Expert Review", "Reviewed"):
+    if write and task.state == "Reviewed":
+        raise HTTPException(409, "Reviewed task is locked")
+    if write and user.role == "worker" and task.state == "Expert Review":
         raise HTTPException(409, "Task is locked for expert review")
     return task
 

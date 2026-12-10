@@ -222,11 +222,13 @@ async def upload_evidence(task_id: str, step_id: str = Form(...), type: str = Fo
 @app.post("/api/v1/tasks/{task_id}/evidence/{evidence_id}/process")
 def process_evidence(task_id: str, evidence_id: str, idempotency_key: str | None = Header(default=None),
                      if_match: str | None = Header(default=None), db: Session = Depends(get_db),
-                     user: Profile = Depends(current_user)):
+                     user: Profile = Depends(require_role("worker"))):
     task = get_task(db, task_id, user, write=True)
     evidence = next((e for e in task.evidence if e.id == evidence_id), None)
     if not evidence:
         raise HTTPException(404, "Evidence not found")
+    if evidence.superseded_by:
+        return task_view(db, task)
     if evidence.status != "processing" or not evidence.provider_job_id:
         return task_view(db, task)
     try:

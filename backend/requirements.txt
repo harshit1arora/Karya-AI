@@ -13,3 +13,4 @@ jinja2>=3.1,<4
 weasyprint>=62,<70
 reportlab>=4,<5
 pytest>=8,<10
+pypdf>=5,<7

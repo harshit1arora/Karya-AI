@@ -12,14 +12,14 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.auth import current_user
 from app.db import Base, get_db
 from app.main import app
-from app.models import Profile, TaskPack
+from app.models import AuditEvent, Dossier, Profile, TaskPack
 from app.schemas import TaskPackSpec
 
 
@@ -50,8 +50,10 @@ def client(tmp_path, monkeypatch):
     app.dependency_overrides[get_db] = db_override
     app.dependency_overrides[current_user] = auth_override
     with TestClient(app) as test_client:
+        test_client.app.state.test_session_factory = session_factory
         yield test_client, acting
     app.dependency_overrides.clear()
+    del test_client.app.state.test_session_factory
     engine.dispose()
 
 
@@ -155,11 +157,28 @@ def test_worker_to_reviewer_flow(client):
     assert api.get(f"/api/v1/tasks/{task_id}").status_code == 403
     assert api.get("/api/v1/tasks").json() == []
     acting["id"] = "reviewer"
+    returned = command(api, f"/api/v1/tasks/{task_id}/review", task["version"],
+                       json_body={"decision": "return", "remarks": "Please verify the reading"})
+    assert returned.status_code == 200, returned.text
+    task = returned.json()
+    assert task["state"] == "In Progress"
+    assert api.get(f"/api/v1/tasks/{task_id}/dossier.json").json()["task"]["state"] == "In Progress"
+    acting["id"] = "worker"
+    submitted_again = command(api, f"/api/v1/tasks/{task_id}/submit", task["version"])
+    assert submitted_again.status_code == 200, submitted_again.text
+    task = submitted_again.json()
+    assert task["state"] == "Expert Review"
+    acting["id"] = "reviewer"
     signed = command(api, f"/api/v1/tasks/{task_id}/review", task["version"],
                      json_body={"decision": "sign_off", "remarks": "Checked evidence",
                                 "conclusion": "Reading recorded for follow-up"})
     assert signed.status_code == 200, signed.text
     assert signed.json()["reviewer"]["name"] == "Expert"
+    with api.app.state.test_session_factory() as db:
+        assert len(db.scalars(select(Dossier).where(Dossier.task_id == task_id)).all()) == 4
+    locked = command(api, f"/api/v1/tasks/{task_id}/conflicts/none/resolve", signed.json()["version"],
+                     json_body={"candidateId": "none"})
+    assert locked.status_code == 409
     assert api.get(f"/api/v1/tasks/{task_id}/audit/verify").json()["valid"] is True
     dossier = api.get(f"/api/v1/tasks/{task_id}/dossier.json")
     assert dossier.status_code == 200
@@ -167,6 +186,11 @@ def test_worker_to_reviewer_flow(client):
     pdf = api.get(f"/api/v1/tasks/{task_id}/dossier.pdf")
     assert pdf.status_code == 200, pdf.text
     assert pdf.content.startswith(b"%PDF")
+    from pypdf import PdfReader
+    pages = PdfReader(io.BytesIO(pdf.content)).pages
+    pdf_text = "\n".join(page.extract_text() for page in pages)
+    assert "Meter check" in pdf_text
+    assert "Reading recorded for follow-up" in pdf_text
     if os.getenv("KAARYA_TEST_PDF"):
         Path(os.environ["KAARYA_TEST_PDF"]).write_bytes(pdf.content)
 
@@ -229,3 +253,144 @@ def test_conflict_stale_version_and_idempotent_upload(client):
                        task["version"], json_body={"candidateId": choices[1]["candidateId"]})
     assert resolved.status_code == 200, resolved.text
     assert resolved.json()["fields"]["meter_reading"]["value"] == 99
+
+
+def test_evidence_quality_retake_and_original_retention(client):
+    api, acting = client
+    task = api.post("/api/v1/tasks", json={"code": "QUALITY-1", "title": "Quality test",
+        "packId": "synthetic-meter-check", "packVersion": "1.0.0-synthetic",
+        "assigneeId": "worker", "reviewerId": "reviewer"}).json()
+    acting["id"] = "worker"
+    path = f"/api/v1/tasks/{task['id']}"
+    white = io.BytesIO()
+    Image.new("RGB", (180, 100), "white").save(white, format="PNG")
+    original = white.getvalue()
+    first = command(api, path + "/evidence", task["version"],
+        files={"file": ("plate.png", original, "image/png")},
+        data={"step_id": "identity", "type": "photo", "label": "Plate"})
+    assert first.status_code == 200, first.text
+    task = first.json()
+    old = task["evidence"][-1]
+    assert old["quality"] in ("blurred", "glare")
+    assert api.get(path + f"/evidence/{old['id']}/file").content == original
+    replacement = command(api, path + "/evidence", task["version"],
+        files={"file": ("plate.png", photo(), "image/png")},
+        data={"step_id": "identity", "type": "photo", "label": "Plate retake", "supersedes": old["id"]})
+    assert replacement.status_code == 200, replacement.text
+    task = replacement.json()
+    assert task["evidence"][0]["supersededBy"] == task["evidence"][1]["id"]
+    assert api.get(path + f"/evidence/{old['id']}/file").content == original
+    wrong = command(api, path + "/fields", task["version"],
+        json_body={"fieldId": "meter_serial", "evidenceId": old["id"], "value": "M-42"})
+    assert wrong.status_code == 422
+    good = command(api, path + "/fields", task["version"],
+        json_body={"fieldId": "meter_serial", "evidenceId": task["evidence"][1]["id"], "value": "M-42"})
+    assert good.status_code == 200, good.text
+
+
+def test_audio_is_retained_when_speech_service_is_missing(client, monkeypatch):
+    monkeypatch.delenv("SARVAM_API_KEY", raising=False)
+    api, acting = client
+    task = api.post("/api/v1/tasks", json={"code": "AUDIO-1", "title": "Speech test",
+        "packId": "synthetic-meter-check", "packVersion": "1.0.0-synthetic",
+        "assigneeId": "worker", "reviewerId": "reviewer"}).json()
+    acting["id"] = "worker"
+    path = f"/api/v1/tasks/{task['id']}"
+    content = b"recorded-audio-for-local-test"
+    uploaded = command(api, path + "/evidence", task["version"],
+        files={"file": ("note.webm", content, "audio/webm")},
+        data={"step_id": "identity", "type": "audio", "label": "Spoken serial"})
+    assert uploaded.status_code == 200, uploaded.text
+    task = uploaded.json()
+    audio_id = task["evidence"][-1]["id"]
+    assert api.get(path + f"/evidence/{audio_id}/file").content == content
+    failed = command(api, path + "/turns", task["version"],
+        json_body={"evidenceId": audio_id, "lang": "hi-IN"})
+    assert failed.status_code == 503
+    assert api.get(path + f"/evidence/{audio_id}/file").content == content
+    typed = command(api, path + "/turns", task["version"],
+        json_body={"evidenceId": audio_id, "text": "meter serial M-42", "lang": "hi-IN"})
+    assert typed.status_code == 200, typed.text
+    assert typed.json()["evidence"][-1]["transcript"] == "meter serial M-42"
+    assert api.get(path + "/fields/meter_serial/candidates").json()
+
+
+def test_async_vision_poll_and_human_confirmation(client, monkeypatch):
+    from app import processing
+    monkeypatch.setattr(processing, "vision_submit", lambda *args: "job-1")
+    polls = iter([("pending", None), ("completed", {
+        "result": {"meter_serial": "M-42"},
+        "annotations": {"meter_serial": {"confidence": 0.94, "sources": [{"page": 1}]}}
+    })])
+    monkeypatch.setattr(processing, "vision_poll", lambda job_id: next(polls))
+    api, acting = client
+    task = api.post("/api/v1/tasks", json={"code": "VISION-1", "title": "Vision test",
+        "packId": "synthetic-meter-check", "packVersion": "1.0.0-synthetic",
+        "assigneeId": "worker", "reviewerId": "reviewer"}).json()
+    acting["id"] = "worker"
+    path = f"/api/v1/tasks/{task['id']}"
+    uploaded = command(api, path + "/evidence", task["version"],
+        files={"file": ("plate.png", photo(), "image/png")},
+        data={"step_id": "identity", "type": "photo", "label": "Plate"})
+    assert uploaded.status_code == 200, uploaded.text
+    task = uploaded.json()
+    evidence_id = task["evidence"][-1]["id"]
+    assert task["evidence"][-1]["status"] == "processing"
+    pending = command(api, path + f"/evidence/{evidence_id}/process", task["version"])
+    assert pending.status_code == 200 and pending.json()["version"] == task["version"]
+    complete = command(api, path + f"/evidence/{evidence_id}/process", task["version"])
+    assert complete.status_code == 200, complete.text
+    task = complete.json()
+    assert task["evidence"][-1]["status"] == "ready"
+    assert task["evidence"][-1]["extracted"][0]["confidence"] == 0.94
+    assert task["fields"]["meter_serial"]["state"] == "ai-extracted"
+    candidate = api.get(path + "/fields/meter_serial/candidates").json()[0]
+    confirmed = command(api, path + "/fields/meter_serial/confirm", task["version"],
+                        json_body={"candidateId": candidate["id"]})
+    assert confirmed.status_code == 200, confirmed.text
+    assert confirmed.json()["fields"]["meter_serial"]["state"] == "confirmed"
+
+
+def test_pending_vision_blocks_step_and_superseded_job_is_ignored(client, monkeypatch):
+    from app import processing
+
+    monkeypatch.setattr(processing, "vision_submit", lambda *args: "job-pending")
+    api, acting = client
+    task = api.post("/api/v1/tasks", json={"code": "PENDING-1", "title": "Pending test",
+        "packId": "synthetic-meter-check", "packVersion": "1.0.0-synthetic",
+        "assigneeId": "worker", "reviewerId": "reviewer"}).json()
+    acting["id"] = "worker"
+    path = f"/api/v1/tasks/{task['id']}"
+    first = command(api, path + "/evidence", task["version"],
+        files={"file": ("plate.png", photo(), "image/png")},
+        data={"step_id": "identity", "type": "photo", "label": "Plate"})
+    assert first.status_code == 200, first.text
+    task = first.json()
+    old_id = task["evidence"][-1]["id"]
+    assert any(r["ruleId"] == f"processing/{old_id}" for r in api.get(path + "/validation").json()["outcomes"])
+    assert command(api, path + "/steps/identity/complete", task["version"]).status_code == 409
+    monkeypatch.setattr(processing, "vision_submit", lambda *args: None)
+    replacement = command(api, path + "/evidence", task["version"],
+        files={"file": ("retake.png", photo(), "image/png")},
+        data={"step_id": "identity", "type": "photo", "label": "Retake", "supersedes": old_id})
+    assert replacement.status_code == 200, replacement.text
+    task = replacement.json()
+    assert task["evidence"][0]["supersededBy"] == task["evidence"][1]["id"]
+    assert not any(r["ruleId"] == f"processing/{old_id}" for r in api.get(path + "/validation").json()["outcomes"])
+    monkeypatch.setattr(processing, "vision_poll", lambda *args: pytest.fail("superseded job was polled"))
+    ignored = command(api, path + f"/evidence/{old_id}/process", task["version"])
+    assert ignored.status_code == 200 and ignored.json()["version"] == task["version"]
+
+
+def test_audit_verifier_detects_modified_database_event(client):
+    api, _ = client
+    task = api.post("/api/v1/tasks", json={"code": "AUDIT-1", "title": "Audit test",
+        "packId": "synthetic-meter-check", "packVersion": "1.0.0-synthetic",
+        "assigneeId": "worker", "reviewerId": "reviewer"}).json()
+    path = f"/api/v1/tasks/{task['id']}/audit/verify"
+    assert api.get(path).json()["valid"] is True
+    with api.app.state.test_session_factory() as db:
+        event = db.scalar(select(AuditEvent).where(AuditEvent.task_id == task["id"]))
+        event.detail = {"changed": True}
+        db.commit()
+    assert api.get(path).json() == {"valid": False, "brokenAt": 1}

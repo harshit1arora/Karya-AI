@@ -87,7 +87,7 @@ export default function LiveWorkspace() {
   }, [identity]);
 
   useEffect(() => {
-    const processing = task?.evidence.find((e) => e.status === "processing");
+    const processing = task?.evidence.find((e) => e.status === "processing" && !e.supersededBy);
     if (!processing || !task || !navigator.onLine) return;
     const timer = setTimeout(() => {
       void mutate(task, `/evidence/${processing.id}/process`).then((next) => {
