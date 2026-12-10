@@ -4,7 +4,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /srv
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    libgobject-2.0-0 libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz0b \
+    libglib2.0-0 libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz0b \
     libgdk-pixbuf-2.0-0 libffi8 ffmpeg tesseract-ocr tesseract-ocr-hin \
     fonts-noto-core && rm -rf /var/lib/apt/lists/*
 
