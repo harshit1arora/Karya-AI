@@ -2,6 +2,10 @@
 
 FastAPI owns task state, evidence, validation, reviewer decisions, audit records, and dossiers. The signed-in Vercel frontend uses `/app/live`; when `NEXT_PUBLIC_BACKEND_URL` is set, its `/app` task and review routes lead there. The existing Vercel account session issues a five-minute, signed API token through `/api/backend-token`, so workers do not create a second account.
 
+## Live deployment
+
+The backend is deployed at **https://kaarya-ai-api.onrender.com**. Its health endpoint is **https://kaarya-ai-api.onrender.com/health** and returned `status: ok` on 10 December 2026. Set `NEXT_PUBLIC_BACKEND_URL=https://kaarya-ai-api.onrender.com` on the frontend deployment and use the same `KAARYA_BRIDGE_SECRET` in Vercel and Render.
+
 ## New project setup
 
 1. Create a Supabase project for Postgres and private Storage. Copy the **session pooler** Postgres URI into `DATABASE_URL` and change its scheme to `postgresql+psycopg://`. Use the database password from Supabase. Copy the project URL and secret API key into `SUPABASE_URL` and `SUPABASE_SECRET_KEY`. The backend migration creates the private `task-evidence` bucket and enables RLS on its tables. No Supabase Auth setup is needed for the Vercel integration.

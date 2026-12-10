@@ -42,6 +42,8 @@ Requires Node 18.17+ (developed on Node 20).
 
 `/app/live` is the connected worker, admin, and reviewer workspace. It uses FastAPI for authoritative task state, evidence, validation, audit, and dossier export, with Supabase Postgres/Storage. It reuses this site's sign-in through a short-lived signed token. When `NEXT_PUBLIC_BACKEND_URL` is set, `/app` task and review routes lead to the connected workspace. See [backend/README.md](backend/README.md) for the new-project setup and deployment variables. The synthetic task pack is never used as a fallback for an unknown live pack.
 
+Live backend: [https://kaarya-ai-api.onrender.com](https://kaarya-ai-api.onrender.com). Set `NEXT_PUBLIC_BACKEND_URL` to that origin in the Vercel project.
+
 The live workspace supports offline capture and action queueing. Pending work is shown separately and is replayed on reconnect; a task changed on another device requires review before replay. A real worker/reviewer account is required for sign-off.
 
 ---
