@@ -55,4 +55,4 @@ export function mmss(seconds: number): string {
   return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 }
 
-export const BUILD_STAMP = "KAARYA AI · build 2026.12.09-3";
+export const BUILD_STAMP = "KAARYA AI · build 2026.12.10-1";

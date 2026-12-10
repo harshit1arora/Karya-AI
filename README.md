@@ -38,9 +38,17 @@ The key is read **only** in server route handlers (`app/api/sarvam/*`). It is ne
 
 Requires Node 18.17+ (developed on Node 20).
 
+### Connected backend workspace
+
+`/app/live` is the connected worker, admin, and reviewer workspace. It uses FastAPI for authoritative task state, evidence, validation, audit, and dossier export, with Supabase Postgres/Storage. It reuses this site's sign-in through a short-lived signed token. When `NEXT_PUBLIC_BACKEND_URL` is set, `/app` task and review routes lead to the connected workspace. See [backend/README.md](backend/README.md) for the new-project setup and deployment variables. The synthetic task pack is never used as a fallback for an unknown live pack.
+
+The live workspace supports offline capture and action queueing. Pending work is shown separately and is replayed on reconnect; a task changed on another device requires review before replay. A real worker/reviewer account is required for sign-off.
+
 ---
 
 ## 3-minute demo script
+
+This describes the original synthetic workspace when `NEXT_PUBLIC_BACKEND_URL` is unset. The connected deployment uses `/app/live` and real assigned accounts.
 
 | # | Do this | What the judge sees |
 |---|---|---|
@@ -60,7 +68,7 @@ Requires Node 18.17+ (developed on Node 20).
 
 This matters for a judging panel, so it is stated in the UI everywhere it applies.
 
-| Capability | In this build |
+| Capability | In the original synthetic demo |
 |---|---|
 | Field extraction from speech text | **Real, deterministic.** 20+ named regex rules with number-word normalisation (`seventy-eight` → 78), Hindi negation handling, code-mix language detection. Every value reports the rule that produced it and a confidence derived from pattern strength. |
 | Image quality (blur / dark / glare) | **Real and measured** on every capture, including your own uploads: variance of the Laplacian, mean luminance, contrast σ. |
@@ -148,11 +156,11 @@ Cost card (configure, don't trust): ₹0.60/min STT, ₹0.90/1k chars TTS, ₹0.
 - Language chips marked *not configured* (Gujarati, Kannada, Malayalam, Punjabi) are deliberately
   disabled rather than silently routed to a model that would do them badly.
 - PDF export uses the browser's print engine with a dedicated A4 stylesheet, not a PDF library.
-- Offline mode queues captures in IndexedDB; there is no server sync to demonstrate against.
+- The original synthetic demo stores data locally. The separate connected workspace syncs queued captures and actions to the backend after reconnecting.
 
 ---
 
 ## Build stamp
 
-The running app shows `KAARYA AI · build 2026.12.09-3` in the sidebar footer and in Settings.
+The running app shows `KAARYA AI · build 2026.12.10-1` in the sidebar footer and in Settings.
 Bump `BUILD_STAMP` in `lib/utils.ts` with every real change.

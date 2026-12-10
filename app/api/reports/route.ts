@@ -15,6 +15,7 @@ async function read(path:string){
  return {record:await new Response(r.stream).json() as RecordData,etag:r.blob.etag};
 }
 export async function GET(req:Request){
+ if(process.env.NEXT_PUBLIC_BACKEND_URL)return json({error:"Reports now live in the connected backend."},410);
  const user=currentWorker();if(!user)return json({},401);
  const queue=new URL(req.url).searchParams.get("queue")==="1";
  if(queue&&!await canReview(user))return json({},403);
@@ -27,6 +28,7 @@ export async function GET(req:Request){
  return json(records);
 }
 export async function POST(req:Request){
+ if(process.env.NEXT_PUBLIC_BACKEND_URL)return json({error:"Reports now live in the connected backend."},410);
  const user=currentWorker();if(!user)return json({},401);
  if(req.headers.get("origin")!==new URL(req.url).origin)return json({},403);
  const body=await req.json();
