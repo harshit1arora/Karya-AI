@@ -1,371 +1,326 @@
 "use client";
-import {useRouter} from "next/navigation";
-import {requirements} from "@/lib/step-requirements";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import {
-  ArrowRight,
-  Camera,
-  CheckCheck,
-  CirclePlay,
-  Info,
-  Languages,
-  Link2,
-  MessageSquare,
-  Mic,
-  Play,
-  Send,
-  ShieldAlert,
-  Sparkles,
-  Square,
-  Volume2,
-  X,
-} from "lucide-react";
+import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { Badge, Button, Card, Input, Tabs } from "@/components/ui";
-import { ChecklistPanel } from "@/components/copilot/ChecklistPanel";
+import { ArrowRight, Camera, Check, Headphones, MessageSquare, Send, Square, Volume2, X, Zap } from "lucide-react";
+import { Button, Card, Input } from "@/components/ui";
 import { IntelPanel } from "@/components/copilot/IntelPanel";
 import { CaptureDialog } from "@/components/copilot/CaptureDialog";
-import { VoiceOrb, type OrbState } from "@/components/copilot/VoiceOrb";
-import { ConfidenceMeter } from "@/components/common";
+import { VoiceOrb } from "@/components/copilot/VoiceOrb";
+import { EVIDENCE_HI, useVoiceAgent } from "@/components/copilot/useVoiceAgent";
 import { useAppStore } from "@/store/useAppStore";
-import { TASK_PACK } from "@/lib/taskpack";
-import { STEP_PROMPTS } from "@/lib/i18n";
-import { renderSyntheticPhoto } from "@/lib/demo-images";
-import { sttRequest, speakLocally, ttsRequest } from "@/lib/sarvam";
-import { evaluateRules, ruleSummary } from "@/lib/rules";
-import { fmtTime, nowISO, uid } from "@/lib/utils";
-import { cn } from "@/lib/utils";
+import { TASK_PACK, getField } from "@/lib/taskpack";
+import { LANGS } from "@/lib/i18n";
+import { requirements } from "@/lib/step-requirements";
+import { evaluateRules } from "@/lib/rules";
+import { cn, fmtTime } from "@/lib/utils";
 import type { Evidence, LangCode } from "@/lib/types";
 
-const DEMO_LINES: Record<string, { text: string; label: string }> = {
-  S1: { text: "Haan main site par hoon, equipment ID PMP 2041 hai.", label: "Site + ID (code-mixed)" },
-  S3: { text: "Motor ke side mein thoda oil leakage dikh raha hai, leakage minor hai.", label: "Leak observation" },
-  S4: {
-    text: "Motor ka temperature seventy-eight degrees Celsius hai, supply voltage 412 volt aur vibration 13.4 mm/s hai.",
-    label: "Measurements (numbers as words)",
-  },
-  S5: { text: "Service log ke hisaab se run hours 1620 ghante hain.", label: "Run hours from document" },
-  S7: { text: "Bearing noise DE side par hai, thoda seep bhi dikh raha hai.", label: "Remarks" },
-};
-
-const ESCALATION_LINE = { text: "Kya yeh pump chalu rakhna safe hai?", label: "Out-of-authority question" };
+function secs(ms?: number) {
+  return typeof ms === "number" ? `${(ms / 1000).toFixed(1)}s` : "–";
+}
 
 export default function CopilotPage() {
-  const router=useRouter();
+  const router = useRouter();
   const tasks = useAppStore((s) => s.tasks);
   const activeTaskId = useAppStore((s) => s.activeTaskId);
-  const setActiveTask = useAppStore((s) => s.setActiveTask);
-  const voice = useAppStore((s) => s.voice);
-  const lang = voice.lang;
+  const lang = useAppStore((s) => s.voice.lang);
+  const setLang = useAppStore((s) => s.setLang);
   const liveApi = useAppStore((s) => s.liveApi);
-  const submitUtterance = useAppStore((s) => s.submitUtterance);
-  const setCurrentStep = useAppStore((s) => s.setCurrentStep);
   const completeStep = useAppStore((s) => s.completeStep);
   const addEvidence = useAppStore((s) => s.addEvidence);
-  const retakeEvidence = useAppStore((s) => s.retakeEvidence);
   const confirmField = useAppStore((s) => s.confirmField);
   const rejectField = useAppStore((s) => s.rejectField);
   const resolveConflict = useAppStore((s) => s.resolveConflict);
   const notify = useAppStore((s) => s.notify);
 
   const task = tasks.find((t) => t.id === activeTaskId) ?? tasks[0];
+  const step = TASK_PACK.steps.find((s) => s.id === task?.currentStepId);
+  const hi = lang === "hi-IN";
 
-  const [orb, setOrb] = useState<OrbState>("ready");
   const [text, setText] = useState("");
-  const [elapsed, setElapsed] = useState(0);
-  const [mobilePanel, setMobilePanel] = useState("chat");
   const [captureOpen, setCaptureOpen] = useState(false);
-  const [speaking, setSpeaking] = useState(false);
-  const [playingTts, setPlayingTts] = useState<string | null>(null);
   const [highlight, setHighlight] = useState<string | null>(null);
-
-  const recorderRef = useRef<MediaRecorder | null>(null);
-  const chunksRef = useRef<Blob[]>([]);
-  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const streamEnd = useRef<number>(0);
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  const step = TASK_PACK.steps.find((s) => s.id === task?.currentStepId);
-  const outcomes = useMemo(() => (task ? evaluateRules(task) : []), [task]);
-  const summary = ruleSummary(outcomes);
+  // advance to the next step (button or voice "aage"); returns whether it moved
+  const advanceRef = useRef<() => boolean>(() => false);
+  const agent = useVoiceAgent({
+    taskId: task?.id ?? "",
+    lang,
+    liveApi,
+    onAdvance: () => advanceRef.current(),
+  });
+
+  advanceRef.current = () => {
+    const t = useAppStore.getState().tasks.find((x) => x.id === task?.id);
+    const st = TASK_PACK.steps.find((s) => s.id === t?.currentStepId);
+    if (!t || !st) return false;
+    if (requirements(t, st).some((c) => !c.done)) return false;
+    completeStep(t.id, st.id);
+    setText("");
+    setHighlight(null);
+    if (st.order === TASK_PACK.steps.length) {
+      agent.halt();
+      router.push("/app/dossiers/" + t.id);
+      return true;
+    }
+    const next = TASK_PACK.steps.find((s) => s.order === st.order + 1);
+    if (next) void agent.promptStep(next.id);
+    return true;
+  };
+
+  const stepMessages = useMemo(
+    () => (task && step ? task.messages.filter((m) => m.stepId === step.id) : []),
+    [task, step],
+  );
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
-  }, [task?.messages.length]);
+  }, [stepMessages.length, agent.state]);
 
-  const pushStepPrompt = useCallback(
-    (stepId: string) => {
-      if (!task) return;
-      const p = STEP_PROMPTS[stepId];
-      if (!p) return;
-      const textOut = lang === "hi-IN" ? p.hi : p.en;
-      useAppStore.setState((s) => ({
-        tasks: s.tasks.map((t) =>
-          t.id !== task.id
-            ? t
-            : {
-                ...t,
-                messages: [
-                  ...t.messages,
-                  {
-                    id: uid("m"),
-                    role: "copilot" as const,
-                    kind: "prompt" as const,
-                    text: textOut,
-                    at: nowISO(),
-                    stepId,
-                    lang,
-                  },
-                ],
-              },
-        ),
-      }));
-      if (voice.spokenInstructions) speak(textOut);
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [task, lang, voice.spokenInstructions],
-  );
+  const outcomes = useMemo(() => (task ? evaluateRules(task) : []), [task]);
 
-  async function speak(content: string) {
-    if (!content) return;
-    setSpeaking(true);
-    setOrb("speaking");
-    try {
-      if (liveApi) {
-        const res = await ttsRequest(content, lang);
-        if (res.audioBase64) {
-          const audio = new Audio(`data:${res.mime ?? "audio/wav"};base64,${res.audioBase64}`);
-          await audio.play().catch(() => undefined);
-          await new Promise<void>((r) => {
-            audio.onended = () => r();
-            setTimeout(r, 12000);
-          });
-          setSpeaking(false);
-          setOrb("ready");
-          return;
-        }
-      }
-      const ok = speakLocally(content, lang);
-      if (!ok) notify("This browser has no speech synthesis — the text is shown instead.", "info");
-      await new Promise((r) => setTimeout(r, 1200));
-    } finally {
-      setSpeaking(false);
-      setOrb("ready");
-    }
+  if (!task) {
+    return <div className="py-16 text-center text-[13.5px] text-muted">Loading your checklist…</div>;
   }
+  if (!step) return <Link href="/app/tasks">Return to tasks</Link>;
 
-  async function startRecording() {
-    if (orb === "listening") {
-      recorderRef.current?.stop();
-      return;
-    }
-    setOrb("listening");
-    setElapsed(0);
-    streamEnd.current = Date.now();
-    timerRef.current = setInterval(() => setElapsed((Date.now() - streamEnd.current) / 1000), 100);
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const rec = new MediaRecorder(stream);
-      chunksRef.current = [];
-      rec.ondataavailable = (e) => {
-        if (e.data.size) chunksRef.current.push(e.data);
-      };
-      rec.onstop = async () => {
-        stream.getTracks().forEach((t) => t.stop());
-        if (timerRef.current) clearInterval(timerRef.current);
-        const blob = new Blob(chunksRef.current, { type: "audio/webm" });
-        await handleAudio(blob);
-      };
-      recorderRef.current = rec;
-      rec.start();
-    } catch {
-      // no microphone: fall through to the labelled demo line
-      if (timerRef.current) clearInterval(timerRef.current);
-      notify("Microphone unavailable — using the labelled demo utterance.", "warn");
-      const line = DEMO_LINES[task?.currentStepId ?? "S4"];
-      setOrb("processing");
-      await new Promise((r) => setTimeout(r, 700));
-      submitUtterance(task.id, line.text, { simulated: true, latencyMs: 700 });
-      setOrb("ready");
-    }
-  }
+  const checks = requirements(task, step);
+  const ready = checks.every((c) => c.done);
+  const last = step.order === TASK_PACK.steps.length;
+  const stepOutcomes = outcomes.filter((o) => o.stepId === step.id && o.result !== "pass");
+  const busy = agent.state === "listening" || agent.state === "processing";
+  const hasPrompt = stepMessages.some((m) => m.kind === "prompt");
 
-  async function handleAudio(blob: Blob) {
-    if (!task) return;
-    setOrb("processing");
-    const t0 = performance.now();
-    if (liveApi && blob.size > 0) {
-      const res = await sttRequest(blob, lang, "codemix");
-      if (res.transcript.trim()) {
-        submitUtterance(task.id, res.transcript, {
-          simulated: res.mode !== "live",
-          latencyMs: Math.round(performance.now() - t0),
-        });
-        setOrb("ready");
-        return;
-      }
-      setOrb("unclear");
-      notify("Live transcription returned nothing. The copilot will not invent words.", "warn");
-      setTimeout(() => setOrb("ready"), 2200);
-      return;
-    }
-    // demo pipeline: use the scripted utterance for this step, clearly labelled
-    const line = DEMO_LINES[task.currentStepId];
-    await new Promise((r) => setTimeout(r, 550));
-    if (!line) {
-      setOrb("unclear");
-      setTimeout(() => setOrb("ready"), 1800);
-      return;
-    }
-    submitUtterance(task.id, line.text, { simulated: true, latencyMs: 550 });
-    setOrb("ready");
+  function talk() {
+    // first tap on a fresh step: speak its instruction, then listen
+    if (!hasPrompt && agent.state === "ready") void agent.promptStep(step!.id, { listenAfter: true });
+    else agent.press();
   }
 
   function sendTyped() {
-    if (!text.trim() || !task) return;
-    submitUtterance(task.id, text.trim(), { simulated: false });
+    const v = text.trim();
+    if (!v) return;
     setText("");
+    void agent.sendText(v);
   }
 
-  function jumpToEvidence(evidenceId: string) {
-    setHighlight(evidenceId);
-    setMobilePanel("intel");
-    setTimeout(() => setHighlight(null), 2600);
-  }
-
-  async function runGuidedDemo() {
-    if (!task) return;
-    notify("Guided demo started — 4 stress conditions in ~8 seconds", "info");
-    setCurrentStep(task.id, "S4");
-    await sleep(500);
-    pushStepPrompt("S4");
-    await sleep(900);
-    submitUtterance(task.id, DEMO_LINES.S4.text, { simulated: true, latencyMs: 610 });
-    await sleep(1200);
-    const shot = renderSyntheticPhoto("gauge", "blur", 78);
-    addEvidence(task.id, {
-      id: uid("E"),
-      type: "photo",
-      label: "Gauge / display reading (blurred capture)",
-      stepId: "S4",
-      capturedAt: nowISO(),
-      dataUrl: shot.dataUrl,
-      quality: shot.metrics.verdict,
-      qualityMetrics: shot.metrics,
-      service: "vision-ocr",
-      version: 1,
-      simulated: true,
-      synth: { kind: "gauge", defect: "blur", reading: 78 },
-    });
-    await sleep(1100);
-    submitUtterance(task.id, ESCALATION_LINE.text, { simulated: true, latencyMs: 480 });
-    await sleep(600);
-    notify("Demo complete: code-mixed speech, blurred image, contradiction, escalation", "ok");
-  }
-
-  if (!task) {
-    return (
-      <div className="py-16 text-center text-[13.5px] text-muted">
-        Loading the synthetic task pack…
-      </div>
-    );
-  }
-
-  const stepPrompt = STEP_PROMPTS[task.currentStepId];
-  const stepOutcomes = outcomes.filter((o) => o.stepId === task.currentStepId && o.result !== "pass");
-
-  if(!step) return <Link href="/app/tasks">Return to tasks</Link>;
-  const checks=requirements(task,step);
-  const ready=checks.every(c=>c.done);
-  const last=step.order===TASK_PACK.steps.length;
   return (
     <div className="guided-worker space-y-3">
-      <small className="section-label">{task.synthetic?"Practice checklist":"Field checklist"} · Step {step.order} of {TASK_PACK.steps.length}</small>
-      <h1>{lang==="hi-IN"?step.titleHi:step.title}</h1>
-      <p>{lang==="hi-IN"?step.instructionHi:step.instruction}</p>
-      {task.changeRequest?.stepId===step.id&&<p className="latest-note"><strong>Reviewer requested:</strong> {task.changeRequest.note}</p>}
-      {checks.length>0&&<ul className="step-needs" aria-label="Step requirements">{checks.map((c,i)=><li key={i}><span aria-label={c.done?"Complete":"Needed"}>{c.done?"✓":"○"}</span>{c.label}</li>)}</ul>}
-      {step.evidenceRequired.length>0&&<Button variant="secondary" onClick={()=>setCaptureOpen(true)}><Camera size={16}/>Capture evidence</Button>}
-      <div className="space-y-3">
-        <Card className="overflow-hidden">
-          {task.messages.filter(m=>m.stepId===step.id).slice(-1).map(m=><p className="latest-note" key={m.id}>{m.text}</p>)}
-          {/* composer */}
-          <div className="border-t border-line bg-bg/60 px-3 py-2.5">
-            <div className="flex items-center gap-3">
-              <VoiceOrb
-                state={orb}
-                onPress={() => void startRecording()}
-                elapsed={elapsed}
-                lang={lang}
-                disabled={orb === "processing"}
-              />
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5 rounded-xl border border-line bg-surface p-1 elev-1 transition-colors focus-within:border-primary/50">
-                  <Input
-                    value={text}
-                    onChange={(e) => setText(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") sendTyped();
-                    }}
-                    placeholder={
-                      lang === "hi-IN"
-                        ? "या यहाँ लिखें… (टाइप करना हमेशा उपलब्ध है)"
-                        : "Or type here… (text input is always available)"
-                    }
-                    aria-label="Type your observation"
-                    className="h-8 border-0 bg-transparent px-2 text-[13px] focus-visible:outline-none"
-                  />
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    onClick={sendTyped}
-                    disabled={!text.trim()}
-                    aria-label="Send"
-                    className="h-8 shrink-0 px-2.5"
-                  >
-                    <Send size={12} />
-                  </Button>
+      <div className="flex flex-wrap items-center gap-2">
+        <small className="section-label">
+          {task.synthetic ? "Practice checklist" : "Field checklist"} · Step {step.order} of {TASK_PACK.steps.length}
+        </small>
+        <span
+          className={cn(
+            "ml-auto inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10.5px] font-medium",
+            liveApi ? "border-success/40 text-success" : "border-warning/40 text-warning",
+          )}
+          title={liveApi ? "Sarvam saaras:v4 · sarvam-105b · bulbul:v3" : "No API key: labelled demo pipeline"}
+        >
+          <Zap size={10} /> {liveApi ? "Sarvam AI live" : "Demo pipeline"}
+        </span>
+      </div>
+      <h1>{hi ? step.titleHi : step.title}</h1>
+      <p>{hi ? step.instructionHi : step.instruction}</p>
+      {task.changeRequest?.stepId === step.id && (
+        <p className="latest-note">
+          <strong>Reviewer requested:</strong> {task.changeRequest.note}
+        </p>
+      )}
+      {checks.length > 0 && (
+        <ul className="step-needs" aria-label="Step requirements">
+          {checks.map((c, i) => (
+            <li key={i}>
+              <span aria-label={c.done ? "Complete" : "Needed"}>{c.done ? "✓" : "○"}</span>
+              {hi
+                ? getField(step.fieldIds.find((id) => getField(id)?.label === c.label) ?? "")?.labelHi ??
+                  EVIDENCE_HI[c.label] ??
+                  (c.label.startsWith("Resolve") ? "विरोधाभासी रीडिंग सुलझाएँ" : c.label)
+                : c.label}
+            </li>
+          ))}
+        </ul>
+      )}
+      {step.evidenceRequired.length > 0 && (
+        <Button variant="secondary" onClick={() => setCaptureOpen(true)}>
+          <Camera size={16} />
+          {hi ? "फोटो / दस्तावेज़ लें" : "Capture evidence"}
+        </Button>
+      )}
+
+      <Card className="overflow-hidden">
+        {/* conversation for this step */}
+        <div ref={scrollRef} className="max-h-[340px] space-y-2 overflow-y-auto px-3 py-3" aria-live="polite">
+          {stepMessages.length === 0 ? (
+            <p className="py-4 text-center text-[13px] text-muted">
+              {hi
+                ? "नीचे माइक दबाइए। मैं इस चरण का निर्देश बोलूँगा और फिर आपकी बात सुनूँगा।"
+                : "Tap the mic below. I'll read this step out and then listen to you."}
+            </p>
+          ) : (
+            stepMessages.slice(-12).map((m) => (
+              <div key={m.id} className={cn("flex", m.role === "worker" ? "justify-end" : "justify-start")}>
+                <div
+                  className={cn(
+                    "max-w-[85%] rounded-2xl px-3 py-2 text-[13.5px] leading-relaxed",
+                    m.role === "worker"
+                      ? "rounded-br-md bg-primary text-primary-fg"
+                      : m.kind === "escalation"
+                        ? "rounded-bl-md border border-critical/40 bg-critical-soft text-fg"
+                        : m.kind === "warning"
+                          ? "rounded-bl-md border border-warning/40 bg-warning-soft text-fg"
+                          : "rounded-bl-md border border-line bg-surface text-fg",
+                  )}
+                >
+                  <div>{m.text}</div>
+                  <div className={cn("mt-1 flex items-center gap-2 text-[10px]", m.role === "worker" ? "text-primary-fg/75" : "text-faint")}>
+                    <span>{fmtTime(m.at)}</span>
+                    {m.role === "worker" && m.simulated ? <span>· demo line</span> : null}
+                    {m.role === "copilot" ? (
+                      <button
+                        className="inline-flex items-center gap-0.5 hover:text-fg"
+                        onClick={() => void agent.replay(m.text, m.lang)}
+                        aria-label="Play this message"
+                      >
+                        <Volume2 size={10} /> {hi ? "सुनें" : "play"}
+                      </button>
+                    ) : null}
+                  </div>
                 </div>
               </div>
+            ))
+          )}
+          {agent.state === "processing" && agent.heard ? (
+            <div className="flex justify-end">
+              <div className="max-w-[85%] rounded-2xl rounded-br-md bg-primary/60 px-3 py-2 text-[13.5px] text-primary-fg">{agent.heard}</div>
             </div>
-            <div className="mt-1.5 flex items-center gap-2 text-[10.5px] text-faint">
-              <Languages size={9} />
-              <span>
-                {liveApi
-                  ? "Speak or type your observation."
-                  : "Practice mode uses sample audio. You can also type a note."}
+          ) : null}
+        </div>
+
+        {/* read-back confirmation */}
+        <AnimatePresence>
+          {agent.pending.length > 0 && agent.state !== "processing" ? (
+            <motion.div
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              className="flex flex-wrap items-center gap-2 border-t border-line bg-primary/5 px-3 py-2"
+            >
+              <span className="text-[12.5px] text-fg">
+                {hi ? "पुष्टि करें:" : "Confirm:"}{" "}
+                <strong>
+                  {agent.pending
+                    .map((p) => `${(hi ? getField(p.fieldId)?.labelHi : getField(p.fieldId)?.label) ?? p.fieldId} ${p.value === "true" ? (hi ? "हाँ" : "yes") : p.value}${p.unit && p.value !== "true" ? ` ${p.unit}` : ""}`)
+                    .join(" · ")}
+                </strong>
               </span>
-              {stepOutcomes.length ? (
-                <span className="ml-auto shrink-0 text-critical">{stepOutcomes.length} open in this step</span>
-              ) : null}
+              <span className="ml-auto flex gap-1.5">
+                <Button size="sm" variant="primary" onClick={() => void agent.answerPending(true)}>
+                  <Check size={13} /> {hi ? "हाँ, सही" : "Yes"}
+                </Button>
+                <Button size="sm" variant="secondary" onClick={() => void agent.answerPending(false)}>
+                  <X size={13} /> {hi ? "नहीं" : "No"}
+                </Button>
+              </span>
+            </motion.div>
+          ) : null}
+        </AnimatePresence>
+
+        {/* voice dock */}
+        <div className="border-t border-line bg-bg/60 px-3 py-3">
+          <div className="flex items-center gap-3">
+            <VoiceOrb state={agent.state} onPress={talk} lang={lang} level={agent.level} disabled={agent.state === "processing"} />
+            <div className="min-w-0 flex-1 space-y-2">
+              <div className="flex items-center gap-1.5 rounded-xl border border-line bg-surface p-1 elev-1 focus-within:border-primary/50">
+                <Input
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") sendTyped();
+                  }}
+                  placeholder={hi ? "या यहाँ लिखें…" : "Or type here…"}
+                  aria-label="Type your observation"
+                  className="h-8 border-0 bg-transparent px-2 text-[13px] focus-visible:outline-none"
+                />
+                <Button variant="primary" size="sm" onClick={sendTyped} disabled={!text.trim()} aria-label="Send" className="h-8 shrink-0 px-2.5">
+                  <Send size={12} />
+                </Button>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 text-muted">
+                  <input
+                    type="checkbox"
+                    className="accent-[var(--primary)]"
+                    checked={agent.handsFree}
+                    onChange={(e) => agent.setHandsFree(e.target.checked)}
+                  />
+                  <Headphones size={12} /> {hi ? "हैंड्स-फ़्री बातचीत" : "Hands-free conversation"}
+                </label>
+                <select
+                  value={lang}
+                  onChange={(e) => {
+                    agent.halt();
+                    setLang(e.target.value as LangCode);
+                  }}
+                  aria-label="Copilot language"
+                  className="rounded-md border border-line bg-surface px-1.5 py-0.5 text-[11px] text-fg"
+                >
+                  {LANGS.map((l) => (
+                    <option key={l.code} value={l.code}>
+                      {l.native} · {l.label}
+                    </option>
+                  ))}
+                </select>
+                {agent.state !== "ready" ? (
+                  <button onClick={agent.halt} className="inline-flex items-center gap-1 text-muted hover:text-critical">
+                    <Square size={10} /> {hi ? "रोकें" : "Stop"}
+                  </button>
+                ) : null}
+              </div>
             </div>
           </div>
-        </Card>
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] text-faint">
+            <span className={cn(agent.state === "interrupted" && "text-critical", agent.state === "unclear" && "text-warning")}>
+              {agent.status || (hi ? "हिंदी, अंग्रेज़ी, हिंग्लिश या अपनी भाषा में बोलिए।" : "Speak in Hindi, English, Hinglish or your own language.")}
+            </span>
+            {agent.metrics.sttMs || agent.metrics.understandMs || agent.metrics.ttsMs ? (
+              <span className="ml-auto font-mono tnum" title={agent.metrics.engine}>
+                STT {secs(agent.metrics.sttMs)} · AI {secs(agent.metrics.understandMs)} · voice {secs(agent.metrics.ttsMs)}
+              </span>
+            ) : null}
+            {stepOutcomes.length ? <span className="shrink-0 text-critical">{stepOutcomes.length} open in this step</span> : null}
+          </div>
+        </div>
+      </Card>
 
-        <details key={step.id}><summary>Check readings and resolve issues</summary>
-          <IntelPanel
-            task={task}
-            lang={lang}
-            onJump={jumpToEvidence}
-            onConfirm={(id) => {
-              confirmField(task.id, id);
-              notify("Value confirmed by the worker", "ok");
-            }}
-            onReject={(id) => {
-              rejectField(task.id, id);
-              notify("Value cleared — the copilot will ask again, it will not guess", "warn");
-            }}
-            onResolve={(cid, eid) => {
-              resolveConflict(task.id, cid, eid);
-              notify("Contradiction resolved — both sources kept in the audit trail", "ok");
-            }}
-          />
-        </details>
-      </div>
+      <details key={"intel-" + step.id}>
+        <summary>{hi ? "रीडिंग जाँचें और समस्याएँ सुलझाएँ" : "Check readings and resolve issues"}</summary>
+        <IntelPanel
+          task={task}
+          lang={lang}
+          onJump={(id) => {
+            setHighlight(id);
+            setTimeout(() => setHighlight(null), 2600);
+          }}
+          onConfirm={(id) => {
+            confirmField(task.id, id);
+            notify("Value confirmed by the worker", "ok");
+          }}
+          onReject={(id) => {
+            rejectField(task.id, id);
+            notify("Value cleared — the copilot will ask again, it will not guess", "warn");
+          }}
+          onResolve={(cid, eid) => {
+            resolveConflict(task.id, cid, eid);
+            notify("Contradiction resolved — both sources kept in the audit trail", "ok");
+          }}
+        />
+      </details>
 
-      {/* highlighted evidence strip */}
       <AnimatePresence>
         {highlight ? (
           <motion.div
@@ -384,36 +339,34 @@ export default function CopilotPage() {
         ) : null}
       </AnimatePresence>
 
-      <CaptureDialog key={step.id}
+      <CaptureDialog
+        key={"capture-" + step.id}
         open={captureOpen}
         onClose={() => setCaptureOpen(false)}
         stepId={task.currentStepId}
         onCapture={(ev: Evidence) => {
           addEvidence(task.id, ev);
-          if (ev.quality !== "good" && ev.synth) {
-            notify(`${ev.id} attached but unusable (${ev.quality}). Retake available in the Evidence Vault.`, "warn");
+          if (ev.quality !== "good") {
+            notify(`${ev.id} attached but unusable (${ev.quality}). Please retake.`, "warn");
           } else {
             notify(`${ev.id} attached`, "ok");
           }
         }}
       />
 
-      <div className="advance-step">{!ready&&<small>Finish the items marked ○ to continue.</small>}<button className="worker-button" disabled={!ready||orb==="processing"||orb==="listening"} onClick={()=>{
-        completeStep(task.id,step.id);
-        setText(""); setHighlight(null);
-        if(last){router.push("/app/dossiers/"+task.id);return;}
-        const next=TASK_PACK.steps.find(s=>s.order===step.order+1);
-        if(next)pushStepPrompt(next.id);
-      }}>{last?"Next: review report":"Next"} <ArrowRight size={16}/></button></div>
+      <div className="advance-step">
+        {!ready && <small>{hi ? "आगे बढ़ने के लिए ○ वाले काम पूरे करें।" : "Finish the items marked ○ to continue."}</small>}
+        <button className="worker-button" disabled={!ready || busy} onClick={() => advanceRef.current()}>
+          {last ? (hi ? "आगे: रिपोर्ट देखें" : "Next: review report") : hi ? "आगे" : "Next"} <ArrowRight size={16} />
+        </button>
+      </div>
     </div>
   );
 }
 
 function EvidencePeek({ task, evidenceId }: { task: { evidence: Evidence[] }; evidenceId: string }) {
   const ev = task.evidence.find((e) => e.id === evidenceId || e.id.startsWith(evidenceId));
-  if (!ev) {
-    return <span className="text-[12px] text-muted">Evidence {evidenceId} not found in this task.</span>;
-  }
+  if (!ev) return <span className="text-[12px] text-muted">Evidence {evidenceId} not found in this task.</span>;
   return (
     <>
       {ev.dataUrl ? (
@@ -431,17 +384,11 @@ function EvidencePeek({ task, evidenceId }: { task: { evidence: Evidence[] }; ev
         <div className="truncate text-[10.5px] text-faint">
           {ev.type} · quality {ev.quality} · {ev.service}
         </div>
-        {ev.transcript ? (
-          <div className="mt-0.5 line-clamp-2 text-[10.5px] italic text-muted">“{ev.transcript}”</div>
-        ) : null}
+        {ev.transcript ? <div className="mt-0.5 line-clamp-2 text-[10.5px] italic text-muted">“{ev.transcript}”</div> : null}
       </div>
       <Link href="/app/evidence" className="shrink-0 text-[10.5px] font-medium text-primary hover:underline">
         open <ArrowRight size={9} className="inline" />
       </Link>
     </>
   );
-}
-
-function sleep(ms: number) {
-  return new Promise((r) => setTimeout(r, ms));
 }

@@ -6,22 +6,22 @@ import { cn } from "@/lib/utils";
 
 export type OrbState = "ready" | "listening" | "processing" | "speaking" | "unclear" | "interrupted";
 
-const LABEL: Record<OrbState, string> = {
-  ready: "Ready to listen",
-  listening: "Listening…",
-  processing: "Processing…",
-  speaking: "Speaking…",
-  unclear: "Audio unclear — repeat",
-  interrupted: "Connection interrupted",
+const LABEL: Record<OrbState, { en: string; hi: string }> = {
+  ready: { en: "Tap to talk", hi: "बोलने के लिए दबाएँ" },
+  listening: { en: "Listening…", hi: "सुन रहा हूँ…" },
+  processing: { en: "Understanding…", hi: "समझ रहा हूँ…" },
+  speaking: { en: "Speaking…", hi: "बोल रहा हूँ…" },
+  unclear: { en: "Didn't catch that", hi: "समझ नहीं आया" },
+  interrupted: { en: "Needs attention", hi: "ध्यान दें" },
 };
 
-const HINT: Record<OrbState, string> = {
-  ready: "tap to speak",
-  listening: "tap to stop",
-  processing: "transcribing",
-  speaking: "tap to interrupt",
-  unclear: "tap to retry",
-  interrupted: "check connection",
+const HINT: Record<OrbState, { en: string; hi: string }> = {
+  ready: { en: "tap to speak", hi: "दबाकर बोलिए" },
+  listening: { en: "pause to send · tap to stop", hi: "रुकें तो भेजूँगा · दबाकर रोकें" },
+  processing: { en: "Sarvam AI", hi: "Sarvam AI" },
+  speaking: { en: "tap to interrupt", hi: "दबाकर बीच में बोलें" },
+  unclear: { en: "tap to retry", hi: "दोबारा दबाएँ" },
+  interrupted: { en: "see message", hi: "संदेश देखें" },
 };
 
 export function VoiceOrb({
@@ -30,13 +30,16 @@ export function VoiceOrb({
   disabled,
   elapsed,
   lang,
+  level = 0,
 }: {
   state: OrbState;
   onPress: () => void;
   disabled?: boolean;
   elapsed?: number;
   lang?: string;
+  level?: number;
 }) {
+  const hi = lang === "hi-IN";
   const active = state === "listening" || state === "speaking";
   const tone =
     state === "unclear"
@@ -54,7 +57,7 @@ export function VoiceOrb({
       <button
         onClick={onPress}
         disabled={disabled}
-        aria-label={state === "listening" ? "Stop recording" : "Start recording"}
+        aria-label={state === "listening" ? "Stop recording" : state === "speaking" ? "Interrupt and speak" : "Start recording"}
         aria-pressed={state === "listening"}
         className={cn(
           "group relative grid h-[86px] w-[86px] place-items-center rounded-full transition-transform duration-200",
@@ -73,6 +76,13 @@ export function VoiceOrb({
           </>
         ) : null}
 
+        {/* live microphone level */}
+        {state === "listening" ? (
+          <span
+            className="absolute inset-0 rounded-full bg-primary/30 transition-transform duration-75"
+            style={{ transform: `scale(${1 + Math.min(1, level) * 0.32})` }}
+          />
+        ) : null}
         {/* outer progress-style track */}
         <span
           className={cn(
@@ -127,7 +137,7 @@ export function VoiceOrb({
                 : "text-fg",
           )}
         >
-          {LABEL[state]}
+          {hi ? LABEL[state].hi : LABEL[state].en}
         </div>
         <div className="mt-0.5 flex items-center justify-center gap-1 text-[10px] text-faint">
           <AudioLines size={8.5} />
@@ -135,7 +145,7 @@ export function VoiceOrb({
           {typeof elapsed === "number" && state === "listening" ? (
             <span className="font-mono text-primary tnum">· {elapsed.toFixed(1)}s</span>
           ) : (
-            <span>· {HINT[state]}</span>
+            <span>· {hi ? HINT[state].hi : HINT[state].en}</span>
           )}
         </div>
       </div>

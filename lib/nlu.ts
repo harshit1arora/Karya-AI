@@ -305,6 +305,9 @@ const EXTRA_ESCALATION = [
   "is it fit", "guarantee", "guaranteed", "certified", "ok to use", "okay to use",
   "should i shut", "how long will it last", "will it fail", "chala sakte hain",
   "theek hai kya", "sahi hai kya", "problem to nahi",
+  "is it okay to", "is it ok to", "okay to restart", "ok to restart", "can i restart", "can we restart",
+  "should i restart", "should we run", "safe hai", "chalu kar sakte",
+  "चालू कर सकते", "चालू रखना", "चला सकता", "ठीक है क्या",
 ];
 
 export interface EscalationDetection {
@@ -316,6 +319,7 @@ export interface EscalationDetection {
 
 const QUALIFICATIONS: Array<{ re: RegExp; qualification: string; reason: string }> = [
   { re: /(pump|motor|bearing|vibration|temperature|leak|oil|rotating|mechanical|पंप|मोटर)/i, qualification: "Mechanical maintenance engineer (rotating equipment)", reason: "Rotating-equipment condition and fitness decisions require a mechanical engineer." },
+  { re: /(pressure|valve|pipe|boiler|compressor|steam|दबाव|प्रेशर|वाल्व)/i, qualification: "Pressure systems / mechanical engineer", reason: "Pressure release and isolation decisions require a qualified mechanical engineer." },
   { re: /(electric|voltage|insulation|shock|विद्युत|करंट)/i, qualification: "Licensed electrical engineer / supervisor", reason: "Electrical safety falls outside worker and copilot authority." },
   { re: /(structure|structural|foundation|crack|load|ढांचा|संरचना)/i, qualification: "Structural engineer", reason: "Structural adequacy is a regulated professional judgement." },
   { re: /(fire|गैस|gas|explos)/i, qualification: "Fire & safety officer", reason: "Fire and gas safety require a certified professional." },
@@ -329,6 +333,15 @@ const BARE_TRIGGERS = new Set(["safe", "safety", "surakshit", "सुरक्�
 /** "safe" in ordinary speech is not a request for a verdict — require a question shape. */
 function looksLikeQuestion(t: string): boolean {
   return /\?|\bkya\b|क्या|can\s|should\s|whether|chalu|operate|rakh|sakte|sakta|ok to|okay to/i.test(t);
+}
+
+/** Which qualified professional an authority-sensitive request belongs to. */
+export function qualificationFor(text: string): { qualification: string; reason: string } {
+  const q = QUALIFICATIONS.find((x) => x.re.test(text.toLowerCase()));
+  return {
+    qualification: q?.qualification ?? "Qualified service professional",
+    reason: q?.reason ?? "Operational safety and certification decisions require a qualified professional.",
+  };
 }
 
 export function detectEscalation(

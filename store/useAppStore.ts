@@ -18,6 +18,7 @@ import type {
   Conflict,
   Escalation,
   Evidence,
+  ExtractedValue,
   FieldValue,
   LangCode,
   Role,
@@ -28,6 +29,16 @@ import type {
 } from "@/lib/types";
 
 export type ToastTone = "ok" | "warn" | "bad" | "info";
+
+export interface TurnResult {
+  messageId: string;
+  reply: string;
+  replyLang: "hi-IN" | "en-IN";
+  kind: ChatMessage["kind"];
+  found: ExtractedValue[];
+  escalated: boolean;
+  missing: string[];
+}
 
 export interface AppState {
   tasks: Task[];
@@ -58,7 +69,21 @@ export interface AppState {
   addEvidence: (taskId: string, ev: Evidence) => void;
   retakeEvidence: (taskId: string, evidenceId: string, defect: Defect) => void;
   resolveConflict: (taskId: string, conflictId: string, evidenceId: string) => void;
-  submitUtterance: (taskId: string, text: string, opts?: { noisy?: boolean; simulated?: boolean; latencyMs?: number }) => void;
+  submitUtterance: (
+    taskId: string,
+    text: string,
+    opts?: {
+      noisy?: boolean;
+      simulated?: boolean;
+      latencyMs?: number;
+      values?: ExtractedValue[];
+      escalation?: { phrase: string; qualification: string; reason: string } | null;
+      askConfirm?: boolean;
+      engine?: string;
+    },
+  ) => TurnResult | null;
+  addExchange: (taskId: string, workerText: string | null, copilotText: string, extra?: { kind?: ChatMessage["kind"]; simulated?: boolean; stepId?: string }) => string;
+  patchMessage: (taskId: string, messageId: string, text: string, lang?: string) => void;
   completeStep: (taskId: string, stepId: string) => void;
   setCurrentStep: (taskId: string, stepId: string) => void;
   createEscalation: (taskId: string, payload: { request: string; qualification: string; reason: string }) => void;
@@ -85,6 +110,22 @@ function auditEvent(
   extra: Partial<Task["audit"][number]> = {},
 ): Task["audit"][number] {
   return { id: uid("A"), at: nowISO(), actor, role, action, ...extra };
+}
+
+const QUALIFICATION_HI: Record<string, string> = {
+  "Mechanical maintenance engineer (rotating equipment)": "मैकेनिकल मेंटेनेंस इंजीनियर",
+  "Pressure systems / mechanical engineer": "प्रेशर सिस्टम / मैकेनिकल इंजीनियर",
+  "Licensed electrical engineer / supervisor": "लाइसेंस प्राप्त इलेक्ट्रिकल इंजीनियर",
+  "Structural engineer": "स्ट्रक्चरल इंजीनियर",
+  "Fire & safety officer": "फायर और सेफ्टी अधिकारी",
+  "Legal counsel": "कानूनी सलाहकार",
+  "Medical professional": "डॉक्टर / मेडिकल विशेषज्ञ",
+  "Finance / claims reviewer": "फाइनेंस / क्लेम समीक्षक",
+  "Qualified service professional": "योग्य विशेषज्ञ",
+};
+
+function qualificationHi(q: string): string {
+  return QUALIFICATION_HI[q] ?? q;
 }
 
 function msg(
@@ -402,163 +443,191 @@ export const useAppStore = create<AppState>()(
 
       submitUtterance: (taskId, text, opts) => {
         const lang = get().voice.lang;
-        set((s) => ({
-          tasks: s.tasks.map((t) => {
-            if (t.id !== taskId) return t;
-            const workerMsg = msg("worker", text, {
-              kind: "transcript",
-              lang,
-              stepId: t.currentStepId,
-              simulated: opts?.simulated ?? true,
-            });
+        const t = get().tasks.find((x) => x.id === taskId);
+        if (!t) return null;
+        const replyLang: "hi-IN" | "en-IN" = lang === "hi-IN" ? "hi-IN" : "en-IN";
+        const workerMsg = msg("worker", text, {
+          kind: "transcript",
+          lang,
+          stepId: t.currentStepId,
+          simulated: opts?.simulated ?? true,
+        });
 
-            // ---- 1. authority boundary first ------------------------------
-            const esc = detectEscalation(text, TASK_PACK.escalationTriggers);
-            if (esc.isEscalation) {
-              const escalation: Escalation = {
-                id: uid("ESC"),
-                reason: esc.reason,
-                workerRequest: text,
-                relatedEvidenceIds: t.evidence.filter((e) => !e.supersededBy).map((e) => e.id),
-                observedFacts: Object.values(t.fields)
-                  .filter((f) => f.value !== null && f.value !== "")
-                  .map((f) => `${getField(f.fieldId)?.label ?? f.fieldId}: ${f.value}${f.unit ? ` ${f.unit}` : ""} (${f.evidenceId ?? "no evidence"})`),
-                unresolvedIssues: t.conflicts
-                  .filter((c) => !c.resolved)
-                  .map((c) => `${c.fieldId}: ${c.values.map((v) => v.value).join(" vs ")}`),
-                requiredQualification: esc.qualification,
-                createdAt: nowISO(),
-                status: "open",
-              };
-              const reply = msg("copilot", lang === "hi-IN" ? ESCALATION_REPLY.hi : ESCALATION_REPLY.en, {
-                kind: "escalation",
-                stepId: t.currentStepId,
-                lang,
-              });
-              return {
-                ...t,
-                messages: [...t.messages, workerMsg, reply],
-                escalations: [...t.escalations, escalation],
-                stepStatus: { ...t.stepStatus, [t.currentStepId]: "escalated" as StepStatus },
-                updatedAt: nowISO(),
-                audit: [
-                  ...t.audit,
+        // ---- 1. values: server-merged (rules + grounded model) or local rules
+        const local = extract(text, { noisy: opts?.noisy });
+        const found = (opts?.values ?? local.values).filter((v) => !!getField(v.fieldId));
+        const low = found.filter((f) => (f.confidence ?? 0) < 0.9);
+
+        // ---- 2. authority boundary (never skipped) ----------------------
+        const det = detectEscalation(text, TASK_PACK.escalationTriggers);
+        const esc =
+          opts?.escalation !== undefined
+            ? opts.escalation
+            : det.isEscalation
+              ? { phrase: det.phrase, qualification: det.qualification, reason: det.reason }
+              : null;
+
+        const fields = { ...t.fields };
+        for (const v of found) {
+          const spec = getField(v.fieldId);
+          if (!spec) continue;
+          const prev = fields[v.fieldId];
+          const alternates = [...(prev?.alternates ?? [])];
+          const isDifferent = prev && prev.value !== null && String(prev.value) !== String(v.value);
+          if (isDifferent && prev?.evidenceId && !alternates.some((a) => String(a.value) === String(prev.value))) {
+            alternates.push({ value: prev.value as string | number, evidenceId: prev.evidenceId, unit: prev.unit });
+          }
+          fields[v.fieldId] = {
+            fieldId: v.fieldId,
+            value: v.value,
+            unit: v.unit ?? spec.unit,
+            evidenceId: prev?.evidenceId && !isDifferent ? prev.evidenceId : `voice:${workerMsg.id}`,
+            sourceKind: spec.sourceKind,
+            confidence: v.confidence,
+            state: "ai-extracted",
+            transcript: text,
+            span: [0, Math.max(1, Math.round(text.length / 14))],
+            alternates: alternates.length ? alternates : undefined,
+          };
+        }
+
+        const audioEv: Evidence = {
+          id: uid("E"),
+          type: "audio",
+          label: `Spoken note · step ${t.currentStepId}`,
+          stepId: t.currentStepId,
+          capturedAt: nowISO(),
+          quality: opts?.noisy ? "unreadable" : "good",
+          service: "sarvam-stt",
+          version: 1,
+          transcript: text,
+          transcriptLang: local.language.lang,
+          extracted: found,
+          simulated: opts?.simulated ?? true,
+        };
+
+        const nextTask = recomputeTask({ ...t, fields, evidence: [...t.evidence, audioEv] });
+        const outcomes = evaluateRules(nextTask);
+        const summary = ruleSummary(outcomes);
+        const missing = missingFieldsForStep(stepFields(t.currentStepId), found).filter((id) => {
+          const f = nextTask.fields[id];
+          return !(f && f.value !== null && f.state !== "missing");
+        });
+
+        let replyText: string;
+        let replyKind: ChatMessage["kind"];
+        let escalation: Escalation | null = null;
+        if (esc) {
+          escalation = {
+            id: uid("ESC"),
+            reason: esc.reason,
+            workerRequest: text,
+            relatedEvidenceIds: nextTask.evidence.filter((e) => !e.supersededBy).map((e) => e.id),
+            observedFacts: Object.values(nextTask.fields)
+              .filter((f) => f.value !== null && f.value !== "")
+              .map((f) => `${getField(f.fieldId)?.label ?? f.fieldId}: ${f.value}${f.unit ? ` ${f.unit}` : ""} (${f.evidenceId ?? "no evidence"})`),
+            unresolvedIssues: nextTask.conflicts
+              .filter((c) => !c.resolved)
+              .map((c) => `${c.fieldId}: ${c.values.map((v) => v.value).join(" vs ")}`),
+            requiredQualification: esc.qualification,
+            createdAt: nowISO(),
+            status: "open",
+          };
+          const base = replyLang === "hi-IN" ? ESCALATION_REPLY.hi : ESCALATION_REPLY.en;
+          const routed =
+            replyLang === "hi-IN"
+              ? ` मैंने यह सवाल आपकी रीडिंग और फोटो के साथ ${qualificationHi(esc.qualification)} को भेज दिया है।`
+              : ` I have sent your question with the readings and photos to a ${esc.qualification}.`;
+          replyText = base + routed;
+          replyKind = "escalation";
+        } else {
+          const reply = buildReply({
+            extracted: found,
+            lowConfidence: low,
+            missingFieldIds: missing,
+            lang: replyLang,
+            // only contradictions this utterance is part of
+            contradictionCount: nextTask.conflicts.filter((c) => !c.resolved && found.some((f) => f.fieldId === c.fieldId)).length,
+            blockingCount: summary.blocking,
+            stepId: t.currentStepId,
+            askConfirm: !!opts?.askConfirm,
+          });
+          replyText = reply.text;
+          replyKind = reply.kind;
+        }
+
+        const copilotMsg = msg("copilot", replyText, {
+          kind: replyKind,
+          stepId: t.currentStepId,
+          lang: replyLang,
+          meta: {
+            extracted: found,
+            confidence: found.length ? Math.min(...found.map((f) => f.confidence ?? 0)) : null,
+            latencyMs: opts?.latencyMs ?? local.latencyMs,
+            service: "sarvam-stt",
+          },
+        });
+
+        const updated: Task = {
+          ...nextTask,
+          messages: [...nextTask.messages, workerMsg, copilotMsg],
+          escalations: escalation ? [...nextTask.escalations, escalation] : nextTask.escalations,
+          stepStatus: {
+            ...nextTask.stepStatus,
+            [t.currentStepId]: escalation
+              ? ("escalated" as StepStatus)
+              : missing.length > 0
+                ? ("evidence-required" as StepStatus)
+                : nextTask.conflicts.some((c) => !c.resolved)
+                  ? ("validation-failed" as StepStatus)
+                  : ("needs-confirmation" as StepStatus),
+          },
+          audit: [
+            ...nextTask.audit,
+            auditEvent("sarvam-stt", "system", "Transcript captured", {
+              evidenceId: audioEv.id,
+              detail: `${local.language.lang}${local.language.mixed ? " (code-mixed)" : ""}${opts?.latencyMs ? ` · ${opts.latencyMs} ms` : ""}`,
+              modelVersion: opts?.simulated === false ? `saaras:v4 · ${opts?.engine ?? "rules"}` : "demo utterance (simulated)",
+            }),
+            auditEvent("extractor", "system", "Fields extracted", {
+              detail: found.map((f) => `${f.fieldId}=${f.value}${f.unit ?? ""} @${f.confidence} [${f.rule}]`).join(", ") || "no match",
+            }),
+            auditEvent("rules-engine", "system", "Validation run", {
+              detail: `${summary.pass} pass · ${summary.fail} fail · ${summary.warn} warn`,
+            }),
+            ...(escalation
+              ? [
                   auditEvent("copilot", "system", "Authority boundary hit", {
-                    detail: `Request "${esc.phrase}" → escalated to ${esc.qualification}. No conclusion given.`,
+                    detail: `Request "${esc!.phrase}" → escalated to ${esc!.qualification}. No conclusion given.`,
                   }),
-                ],
-              };
-            }
+                ]
+              : []),
+          ],
+        };
 
-            // ---- 2. deterministic extraction -----------------------------
-            const result = extract(text, { noisy: opts?.noisy });
-            const found = result.values;
-            const low = found.filter((f) => (f.confidence ?? 0) < 0.9);
-
-            const fields = { ...t.fields };
-            for (const v of found) {
-              const spec = getField(v.fieldId);
-              if (!spec) continue;
-              const prev = fields[v.fieldId];
-              const alternates = [...(prev?.alternates ?? [])];
-              const isDifferent =
-                prev && prev.value !== null && String(prev.value) !== String(v.value);
-              if (isDifferent && prev?.evidenceId && !alternates.some((a) => String(a.value) === String(prev.value))) {
-                alternates.push({ value: prev.value as string | number, evidenceId: prev.evidenceId, unit: prev.unit });
-              }
-              fields[v.fieldId] = {
-                fieldId: v.fieldId,
-                value: v.value,
-                unit: v.unit ?? spec.unit,
-                evidenceId: prev?.evidenceId && !isDifferent ? prev.evidenceId : `voice:${workerMsg.id}`,
-                sourceKind: spec.sourceKind,
-                confidence: v.confidence,
-                state: (v.confidence ?? 0) < 0.9 ? "ai-extracted" : "ai-extracted",
-                transcript: text,
-                span: [0, Math.max(1, Math.round(text.length / 14))],
-                alternates: alternates.length ? alternates : undefined,
-              };
-            }
-
-            // also attach the extraction to an audio evidence record
-            const audioEv: Evidence = {
-              id: uid("E"),
-              type: "audio",
-              label: `Spoken note · step ${t.currentStepId}`,
-              stepId: t.currentStepId,
-              capturedAt: nowISO(),
-              quality: opts?.noisy ? "unreadable" : "good",
-              service: "sarvam-stt",
-              version: 1,
-              transcript: text,
-              transcriptLang: result.language.lang,
-              extracted: found,
-              simulated: opts?.simulated ?? true,
-            };
-
-            const nextTask = recomputeTask({
-              ...t,
-              fields,
-              evidence: [...t.evidence, audioEv],
-            });
-
-            const outcomes = evaluateRules(nextTask);
-            const summary = ruleSummary(outcomes);
-            const missing = missingFieldsForStep(stepFields(t.currentStepId), found);
-
-            const reply = buildReply({
-              extracted: found,
-              lowConfidence: low,
-              missingFieldIds: missing,
-              lang,
-              contradictionCount: nextTask.conflicts.filter((c) => !c.resolved).length,
-              blockingCount: summary.blocking,
-              stepId: t.currentStepId,
-            });
-
-            const copilotMsg = msg("copilot", reply.text, {
-              kind: reply.kind,
-              stepId: t.currentStepId,
-              lang,
-              meta: {
-                extracted: found,
-                confidence: found.length ? Math.min(...found.map((f) => f.confidence ?? 0)) : null,
-                latencyMs: opts?.latencyMs ?? result.latencyMs,
-                service: "sarvam-stt",
-              },
-            });
-
-            return {
-              ...nextTask,
-              messages: [...nextTask.messages, workerMsg, copilotMsg],
-              stepStatus: {
-                ...nextTask.stepStatus,
-                [t.currentStepId]:
-                  missing.length > 0
-                    ? ("evidence-required" as StepStatus)
-                    : nextTask.conflicts.some((c) => !c.resolved)
-                      ? ("validation-failed" as StepStatus)
-                      : ("needs-confirmation" as StepStatus),
-              },
-              audit: [
-                ...nextTask.audit,
-                auditEvent("sarvam-stt", "system", "Transcript captured", {
-                  evidenceId: audioEv.id,
-                  detail: `${result.language.lang}${result.language.mixed ? " (code-mixed)" : ""} · ${result.latencyMs} ms`,
-                  modelVersion: "saaras:v4 (simulated extractor in demo mode)",
-                }),
-                auditEvent("extractor", "system", "Fields extracted", {
-                  detail: found.map((f) => `${f.fieldId}=${f.value}${f.unit ?? ""} @${f.confidence}`).join(", ") || "no match",
-                }),
-                auditEvent("rules-engine", "system", "Validation run", {
-                  detail: `${summary.pass} pass · ${summary.fail} fail · ${summary.warn} warn`,
-                }),
-              ],
-            };
-          }),
-        }));
-        void get().notify("Copilot turn recorded", "ok");
+        set((s) => ({ tasks: s.tasks.map((x) => (x.id === taskId ? updated : x)) }));
+        return { messageId: copilotMsg.id, reply: replyText, replyLang, kind: replyKind, found, escalated: !!escalation, missing };
       },
+
+      addExchange: (taskId, workerText, copilotText, extra) => {
+        const lang = get().voice.lang;
+        const replyLang: "hi-IN" | "en-IN" = lang === "hi-IN" ? "hi-IN" : "en-IN";
+        const t = get().tasks.find((x) => x.id === taskId);
+        if (!t) return "";
+        const out: ChatMessage[] = [];
+        if (workerText) out.push(msg("worker", workerText, { kind: "transcript", lang, stepId: t.currentStepId, simulated: extra?.simulated ?? false }));
+        const reply = msg("copilot", copilotText, { kind: extra?.kind ?? "info", lang: replyLang, stepId: extra?.stepId ?? t.currentStepId });
+        out.push(reply);
+        set((s) => ({ tasks: s.tasks.map((x) => (x.id === taskId ? { ...x, messages: [...x.messages, ...out] } : x)) }));
+        return reply.id;
+      },
+
+      patchMessage: (taskId, messageId, text, lang) =>
+        set((s) => ({
+          tasks: s.tasks.map((x) =>
+            x.id !== taskId ? x : { ...x, messages: x.messages.map((m) => (m.id === messageId ? { ...m, text, lang: lang ?? m.lang } : m)) },
+          ),
+        })),
 
       completeStep: (taskId, stepId) =>
         set((s) => ({

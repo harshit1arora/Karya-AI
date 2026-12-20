@@ -11,6 +11,17 @@ export async function POST(req: Request) {
   if (req.headers.get("origin") !== new URL(req.url).origin) return new Response(null,{status:403});
   const data = await req.formData();
   const redirect = (path: string) => NextResponse.redirect(new URL(path,req.url),303);
+  if (data.get("mode") === "guest") {
+    // One-tap demo access: a private, random workspace with a ready profile.
+    try {
+      const id = randomBytes(32).toString("hex");
+      await put("profiles/" + id + ".json", JSON.stringify({ profession: "Maintenance technician", language: "Hindi", input: "Speak a note", guidance: "Guide me step by step", displayName: "Guest worker" }), { access: "private", addRandomSuffix: false, allowOverwrite: true });
+      startSession(id, "Guest worker");
+      return redirect("/app/copilot");
+    } catch {
+      return redirect("/login?error=service");
+    }
+  }
   const signup = data.get("mode") === "signup";
   const email = String(data.get("email") || "").trim().toLowerCase();
   const password = String(data.get("password") || "");

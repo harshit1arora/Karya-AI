@@ -12,6 +12,14 @@ function label(fieldId: string, lang: LangCode): string {
   return lang === "hi-IN" ? f.labelHi : f.label;
 }
 
+function readable(v: ExtractedValue, hi: boolean): string {
+  if (v.value === "true") return hi ? "हाँ" : "yes";
+  if (v.value === "false") return hi ? "नहीं" : "no";
+  const enumHi: Record<string, string> = { none: "कोई नहीं", minor: "थोड़ा (minor)", major: "ज़्यादा (major)" };
+  if (hi && typeof v.value === "string" && enumHi[v.value]) return enumHi[v.value];
+  return fmtValue(v).replace(/[।.!?\s]+$/u, "");
+}
+
 function fmtValue(v: ExtractedValue): string {
   return `${v.value}${v.unit ? ` ${v.unit}` : ""}`;
 }
@@ -25,11 +33,27 @@ export interface ReplyInput {
   blockingCount: number;
   stepId: string;
   nextStepId?: string;
+  /** Closed-loop read-back: repeat every captured value and ask for a yes/no. */
+  askConfirm?: boolean;
 }
 
 export function buildReply(input: ReplyInput): { text: string; kind: "info" | "confirmation" | "warning" | "prompt" } {
   const hi = input.lang === "hi-IN";
   const parts: string[] = [];
+
+  if (input.askConfirm && input.extracted.length) {
+    const list = input.extracted.map((e) => `${label(e.fieldId, input.lang)} ${readable(e, hi)}`).join(", ");
+    parts.push(hi ? `आपने बोला: ${list}।` : `I heard: ${list}.`);
+    if (input.contradictionCount > 0) {
+      parts.push(
+        hi
+          ? `ध्यान दें: यह पहले दर्ज मान से अलग है, दोनों स्रोत सुरक्षित रखे गए हैं।`
+          : `Note: this differs from an earlier value; both sources are kept.`,
+      );
+    }
+    parts.push(hi ? "क्या यह सही है? हाँ या नहीं बोलिए।" : "Is that correct? Please say yes or no.");
+    return { text: parts.join(" "), kind: input.contradictionCount > 0 ? "warning" : "confirmation" };
+  }
 
   const confident = input.extracted.filter((e) => !input.lowConfidence.includes(e));
   if (confident.length) {
@@ -63,11 +87,13 @@ export function buildReply(input: ReplyInput): { text: string; kind: "info" | "c
 
   if (!input.extracted.length) {
     const list = input.missingFieldIds.map((id) => label(id, input.lang)).join(", ");
+    parts.length = 0;
     parts.push(
       hi
-        ? `मुझे कोई मान नहीं मिला। कृपया धीरे बोलिए, जैसे "तापमान अठहत्तर डिग्री सेल्सियस है"। बाकी: ${list}`
-        : `I could not pick out a value. Please say it again, for example "temperature is seventy eight degrees celsius". Still needed: ${list}`,
+        ? `मुझे इसमें कोई रीडिंग नहीं मिली।${list ? ` कृपया बताइए: ${list}।` : ""}`
+        : `I could not find a reading in that.${list ? ` Please tell me: ${list}.` : ""}`,
     );
+    return { text: parts.join(" "), kind: "prompt" };
   }
 
   if (input.blockingCount > 0 && !input.missingFieldIds.length) {

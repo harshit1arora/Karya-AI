@@ -89,8 +89,8 @@ export const LANGS: Array<{ code: LangCode; label: string; native: string; confi
   { code: "te-IN", label: "Telugu", native: "తెలుగు", configured: true },
   { code: "bn-IN", label: "Bengali", native: "বাংলা", configured: true },
   { code: "mr-IN", label: "Marathi", native: "मराठी", configured: true },
-  { code: "gu-IN", label: "Gujarati", native: "ગુજરાતી", configured: false },
-  { code: "kn-IN", label: "Kannada", native: "ಕನ್ನಡ", configured: false },
-  { code: "ml-IN", label: "Malayalam", native: "മലയാളം", configured: false },
-  { code: "pa-IN", label: "Punjabi", native: "ਪੰਜਾਬੀ", configured: false },
+  { code: "gu-IN", label: "Gujarati", native: "ગુજરાતી", configured: true },
+  { code: "kn-IN", label: "Kannada", native: "ಕನ್ನಡ", configured: true },
+  { code: "ml-IN", label: "Malayalam", native: "മലയാളം", configured: true },
+  { code: "pa-IN", label: "Punjabi", native: "ਪੰਜਾਬੀ", configured: true },
 ];
