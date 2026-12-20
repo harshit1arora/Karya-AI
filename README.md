@@ -21,7 +21,7 @@ Three principles are enforced in the code, not just the copy:
 1. Allow the microphone when the browser asks.
 2. Tap the mic. The copilot reads the step aloud and listens. Speak in Hindi, English, Hinglish or another Indian language and **just pause**; there is no need to tap stop.
 3. It reads every value back (*"आपने बोला: मोटर तापमान 78 °C… क्या यह सही है?"*). Say **हाँ** or **नहीं** (or tap Yes / No).
-4. Say **"आगे"** / **"next"** to move to the next step. Turn on **Hands-free conversation** to keep the mic open between turns.
+4. Say **"आगे"** / **"next"** to move to the next step, **"फिर से"** to repeat, **"एक मिनट रुको"** to pause. Turn on **Hands-free conversation** to keep the mic open between turns.
 5. Ask *"क्या यह pump चालू रखना safe है?"*: the copilot refuses to judge and routes it to a qualified engineer.
 
 ## Run it locally

@@ -105,7 +105,10 @@ function validate(v: LlmValue, transcript: string): { value: ExtractedValue; str
   let value: string | number;
   let strong = false;
   if (spec.type === "number") {
-    const n = typeof v.value === "number" ? v.value : Number(String(v.value ?? "").replace(/[^0-9.\-]/g, ""));
+    // a number must actually contain digits: "high" / "zyada" must never become 0
+    const rawNum = typeof v.value === "number" ? String(v.value) : String(v.value ?? "").trim();
+    if (!/\d/.test(rawNum)) return null;
+    const n = typeof v.value === "number" ? v.value : Number(rawNum.replace(/[^0-9.\-]/g, ""));
     if (!Number.isFinite(n)) return null;
     if (spec.range && (n < spec.range.min - 1e-9 || n > spec.range.max + 1e-9)) {
       // keep it: the rules engine will flag the hard-range failure for a human
@@ -186,6 +189,7 @@ function systemPrompt(input: UnderstandInput): string {
     "- next_step: the worker asks to move on. - repeat: asks to repeat. - other: anything else.",
     "Rules for values:",
     "- Extract only values the worker actually said. Never guess, infer, convert or fill a missing value.",
+    "- Qualitative words (high, low, zyada, kam, theek) are NOT numeric values: omit the field.",
     "- quote must be the exact words copied from the transcript that contain the value.",
     "- Numbers as digits (\"athattar\"/\"अठहत्तर\" = 78, \"chaar sau baarah\" = 412, \"terah point chaar\" = 13.4).",
     "- boolean fields: \"true\" or \"false\". enum fields: one of the listed options.",

@@ -45,6 +45,8 @@ export function wordsToNumbers(input: string): string {
   t = t.replace(/\b([2-9]0)\s([1-9])\b/g, (_m, a: string, b: string) => String(Number(a) + Number(b)));
   // "2 100" -> 200
   t = t.replace(/\b([1-9])\s(100)\b/g, (_m, a: string) => String(Number(a) * 100));
+  // spoken decimals: "13 point 4", "13 पॉइंट 4", "13 दशमलव 4" -> 13.4
+  t = t.replace(/\b(\d+)\s*(?:point|pt|पॉइंट|पॉइन्ट|प्वाइंट|दशमलव|dashamlav)\s*(\d+)\b/giu, (_m, a: string, b: string) => `${a}.${b}`);
 
   return t;
 }
@@ -169,7 +171,7 @@ const RULES: Rule[] = [
         cast: toNumber,
       },
       {
-        re: /(?:vibration|कंपन|kampan)\D{0,16}?(\d{1,2}(?:\.\d{1,2})?)/i,
+        re: /(?:vibration|कंपन|kampan|वाइब्रेशन|vibrashan)\D{0,16}?(\d{1,2}(?:\.\d{1,2})?)/i,
         confidence: 0.74,
         unit: "mm/s",
         cast: toNumber,

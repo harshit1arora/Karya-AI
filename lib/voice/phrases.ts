@@ -40,6 +40,17 @@ const REPEAT = [
   "दोबारा", "फिर से", "फिरसे", "क्या बोला", "पुन्हा", "மீண்டும்", "మళ్ళీ", "আবার",
 ];
 
+const WAIT = [
+  "wait", "one minute", "one second", "hold on", "stop", "pause", "ruko", "ruk jao", "ek minute", "ek second", "thoda ruko",
+  "रुको", "रुकिए", "रुक जाओ", "एक मिनट", "एक सेकंड", "थोड़ा रुको", "बस", "थांबा", "நில்லு", "ఆగు", "দাঁড়াও", "থামো",
+];
+
+/** "ek minute ruko" — the worker needs a moment; the copilot should pause, not answer. */
+export function isWait(text: string): boolean {
+  const n = norm(text).split(" ").filter(Boolean).length;
+  return n > 0 && n <= 5 && !/\d/.test(text) && matchesWhole(text, WAIT);
+}
+
 function norm(text: string): string {
   return text
     .toLowerCase()

@@ -34,6 +34,7 @@ const CASES = [
   { lang: "hi-IN", step: "S4", text: "फिर से बोलो", expect: { intent: "repeat" } },
   { lang: "hi-IN", step: "S4", text: "अब मुझे क्या करना है?", expect: { intent: "question" } },
   { lang: "hi-IN", step: "S1", text: "मैंने safety helmet पहना है", expect: { escalate: false, noValues: true } },
+  { lang: "hi-IN", step: "S4", text: "Pump ka temperature sattar degree hai aur vibration zyada lag rahi hai, chalu rakh sakte hain?", expect: { intent: "authority", escalate: true, values: { motor_temperature: 70 }, absent: ["vibration"] } },
 ];
 
 function same(a, b) {
@@ -99,6 +100,7 @@ for (const c of CASES) {
     }
     if (c.expect.escalate === true && !u.escalation) problems.push("no escalation");
     if (c.expect.escalate === false && u.escalation) problems.push("false escalation");
+    for (const f of c.expect.absent ?? []) if ((u.values ?? []).some((v) => v.fieldId === f)) problems.push(`invented ${f}`);
     if (c.expect.noValues && (u.values ?? []).length) problems.push(`unexpected values ${u.values.map((v) => v.fieldId).join(",")}`);
     const ok = problems.length === 0;
     if (ok) pass++;

@@ -7,7 +7,7 @@ import { requirements } from "@/lib/step-requirements";
 import { STEP_PROMPTS } from "@/lib/i18n";
 import { uid, nowISO } from "@/lib/utils";
 import { MicError, MicRecorder, VoicePlayer, speakWithDevice, synthesize, transcribe, understandTurn } from "@/lib/voice/client";
-import { splitForSpeech } from "@/lib/voice/phrases";
+import { isWait, splitForSpeech } from "@/lib/voice/phrases";
 import type { OrbState } from "./VoiceOrb";
 import type { LangCode, Task } from "@/lib/types";
 
@@ -190,7 +190,7 @@ export function useVoiceAgent(opts: { taskId: string; lang: LangCode; liveApi: b
   // ---- one understood turn ----------------------------------------------------
 
   const handleTranscript = useCallback(
-    async (transcript: string, meta: { sttMs?: number; typed?: boolean; simulated?: boolean }): Promise<{ text: string; messageId?: string; advanced?: boolean } | null> => {
+    async (transcript: string, meta: { sttMs?: number; typed?: boolean; simulated?: boolean }): Promise<{ text: string; messageId?: string; advanced?: boolean; pause?: boolean } | null> => {
       const t = task();
       if (!t) return null;
       const store = useAppStore.getState();
@@ -199,6 +199,9 @@ export function useVoiceAgent(opts: { taskId: string; lang: LangCode; liveApi: b
       const hi = rl === "hi-IN";
       const stepId = t.currentStepId;
       setHeard(transcript);
+      if (isWait(transcript)) {
+        return { text: hi ? "ठीक है, मैं रुकता हूँ। तैयार हों तो माइक दबाइए।" : "Okay, I'll wait. Tap the mic when you're ready.", pause: true };
+      }
       setState("processing");
       setStatus(hi ? "समझ रहा हूँ…" : "Understanding…");
 
@@ -416,6 +419,10 @@ export function useVoiceAgent(opts: { taskId: string; lang: LangCode; liveApi: b
     const out = await handleTranscript(stt.transcript, { sttMs: stt.latencyMs });
     if (my !== session.current || !out) return "stop";
     if (out.advanced) return "stop"; // the new step's prompt takes over
+    if (out.pause) {
+      await speak(out.text, replyLangOf(l));
+      return "stop";
+    }
     if (out.text) {
       const r = await speak(out.text, replyLangOf(l), out.messageId);
       if (r === "stopped") {
@@ -498,6 +505,11 @@ export function useVoiceAgent(opts: { taskId: string; lang: LangCode; liveApi: b
       const out = await handleTranscript(text.trim(), { typed: true });
       if (my !== session.current || !out) return;
       if (out.text) await speak(out.text, replyLangOf(langRef.current), out.messageId);
+      if (out.pause || out.advanced) {
+        if (my === session.current && stateRef.current !== "speaking") setState("ready");
+        mic.current?.close();
+        return;
+      }
       if (my === session.current && (handsFreeRef.current || pendingRef.current.length)) void loop();
       else if (my === session.current && stateRef.current !== "speaking") setState("ready");
     },
