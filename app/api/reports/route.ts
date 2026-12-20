@@ -12,7 +12,8 @@ const validId=(v:unknown)=>typeof v==="string" && /^[a-zA-Z0-9_-]{1,100}$/.test(
 async function read(path:string){
  const r=await get(path,{access:"private",useCache:false});
  if(!r?.stream)return null;
- return {record:await new Response(r.stream).json() as RecordData,etag:r.blob.etag};
+ // compressed responses carry a weak ETag (W/"…"); conditional writes need the strong one
+ return {record:await new Response(r.stream).json() as RecordData,etag:r.blob.etag.replace(/^W\//,"")};
 }
 export async function GET(req:Request){
  const user=currentWorker();if(!user)return json({},401);
@@ -55,6 +56,6 @@ export async function POST(req:Request){
  const version=randomUUID();
  task={...task,sharedVersion:version,updatedAt:new Date().toISOString(),audit:[...task.audit,{id:version,at:new Date().toISOString(),actor:user.name,role:submit?"worker":"reviewer",action:submit?"Submitted for review":body.action==="return"?"Changes requested":"Report approved",detail:task.changeRequest?.note,humanConfirmation:true}]};
  const record={owner,worker:old?.record.worker||user.name,version,task};
- try{await put(path,JSON.stringify(record),{access:"private",addRandomSuffix:false,allowOverwrite:!!old,ifMatch:old?.etag});}catch{return json({error:"Could not save. Refresh and try again."},409);}
+ try{await put(path,JSON.stringify(record),{access:"private",addRandomSuffix:false,allowOverwrite:!!old,ifMatch:old?.etag});}catch(e){console.error("[reports] save failed",e instanceof Error?e.message:e);return json({error:"Could not save. Refresh and try again."},409);}
  return json(record);
 }

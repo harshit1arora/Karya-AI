@@ -39,12 +39,12 @@ export async function POST(req: Request) {
         const salt = randomBytes(16).toString("hex");
         const hash = (await derive(password, salt, 64) as Buffer).toString("hex");
         await put(path, JSON.stringify({ name, salt, hash }), { access: "private", addRandomSuffix: false, allowOverwrite: false });
-        startSession(id, name);
+        startSession(id, name, undefined, email);
       }
     } else {
       const record = result?.stream ? await new Response(result.stream).json() : null;
       const hash = await derive(password, record?.salt || id, 64) as Buffer;
-      if (record && timingSafeEqual(hash, Buffer.from(record.hash,"hex"))) startSession(id,record.name);
+      if (record && timingSafeEqual(hash, Buffer.from(record.hash,"hex"))) startSession(id,record.name,undefined,email);
       else error = "credentials";
     }
   } catch { error = "service"; }

@@ -288,7 +288,8 @@ export function useVoiceAgent(opts: { taskId: string; lang: LangCode; liveApi: b
 
       // spoken choice between two conflicting readings ("87 sahi hai")
       const openConflicts = t.conflicts.filter((c) => !c.resolved);
-      if (openConflicts.length && u?.values.length && !u.escalation) {
+      // only in the resolution step, where the copilot has asked which value is right
+      if (stepId === "S7" && openConflicts.length && u?.values.length && !u.escalation) {
         const chosen: string[] = [];
         for (const v of u.values) {
           const c = openConflicts.find((x) => x.fieldId === v.fieldId && x.values.some((y) => Number(y.value) === Number(v.value)));
