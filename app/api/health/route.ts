@@ -1,17 +1,20 @@
 import { NextResponse } from "next/server";
+import { MODELS, sarvamKey } from "@/lib/server/sarvam";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const key = process.env.SARVAM_API_KEY;
+  const key = !!sarvamKey();
   return NextResponse.json({
-    liveApi: !!key,
+    liveApi: key,
     mode: key ? "live" : "simulated",
-    sttModel: "saaras:v4",
-    ttsModel: "bulbul:v3",
+    sttModel: MODELS.stt,
+    ttsModel: MODELS.tts,
+    llmModel: MODELS.llm,
+    translateModel: MODELS.translate,
     note: key
-      ? "Sarvam credentials detected server-side. Live API calls will be used."
-      : "No SARVAM_API_KEY configured. The app runs the labelled demo pipeline: deterministic extractor + synthetic evidence.",
+      ? "Sarvam credentials detected server-side. Live speech, understanding and voice are used."
+      : "No SARVAM_API_KEY configured. The app runs the labelled demo pipeline.",
   });
 }

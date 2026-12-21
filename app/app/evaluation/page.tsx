@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   BarChart3,
+  Mic,
+  Square,
   CheckCircle2,
   CircleSlash,
   FlaskConical,
@@ -21,6 +23,15 @@ import { COST_CARD, estimateCost, runTests, summarise, type TestResult } from "@
 import { TASK_PACK } from "@/lib/taskpack";
 import { useAppStore } from "@/store/useAppStore";
 import { cn } from "@/lib/utils";
+import { getField } from "@/lib/taskpack";
+import { MicError, MicRecorder, transcribe, understandTurn, type UnderstandOut } from "@/lib/voice/client";
+
+interface LiveRun {
+  transcript: string;
+  sttMs?: number;
+  understanding: UnderstandOut | null;
+  error?: string;
+}
 
 const CRITERIA = [
   { name: "Outcome quality", weight: 25, where: "Dossier + Validation Centre", href: "/app/dossiers" },
@@ -39,6 +50,51 @@ export default function EvaluationPage() {
   const [results, setResults] = useState<TestResult[]>([]);
   const [judge, setJudge] = useState("");
   const [running, setRunning] = useState(false);
+  const [live, setLive] = useState<LiveRun | null>(null);
+  const [recording, setRecording] = useState(false);
+  const mic = useRef<MicRecorder | null>(null);
+  const lang = useAppStore((s) => s.voice.lang);
+
+  useEffect(() => () => mic.current?.close(), []);
+
+  async function runLive(transcript: string, sttMs?: number) {
+    const understanding = await understandTurn({ transcript, lang, stepId: "S4", pending: [], missing: [] });
+    setLive({ transcript, sttMs, understanding, error: understanding ? undefined : "Understanding service unavailable" });
+  }
+
+  async function dictate() {
+    if (recording) {
+      mic.current?.stop();
+      return;
+    }
+    mic.current ??= new MicRecorder();
+    try {
+      await mic.current.open();
+    } catch (e) {
+      notify(e instanceof MicError ? e.message : "Microphone unavailable", "warn");
+      return;
+    }
+    setRecording(true);
+    setLive(null);
+    const rec = await mic.current.record({ noSpeechMs: 8000 });
+    setRecording(false);
+    mic.current.close();
+    if (rec.cancelled || rec.noSpeech) {
+      notify("No speech detected — try again closer to the microphone", "warn");
+      return;
+    }
+    setRunning(true);
+    const stt = await transcribe(rec.blob, lang);
+    if (stt.error || !stt.transcript) {
+      setRunning(false);
+      setLive({ transcript: "", sttMs: stt.latencyMs, understanding: null, error: stt.error ?? "Nothing was transcribed" });
+      return;
+    }
+    setJudge(stt.transcript);
+    setResults(runTests(stt.transcript));
+    await runLive(stt.transcript, stt.latencyMs);
+    setRunning(false);
+  }
 
   useEffect(() => {
     setResults(runTests());
@@ -57,8 +113,9 @@ export default function EvaluationPage() {
 
   function rerun() {
     setRunning(true);
-    setTimeout(() => {
+    setTimeout(async () => {
       setResults(runTests(judge));
+      if (liveApi && judge.trim()) await runLive(judge.trim());
       setRunning(false);
       notify("Evaluation re-run on this device", "ok");
     }, 120);
@@ -237,9 +294,14 @@ export default function EvaluationPage() {
                 placeholder="e.g. Pump ka temperature sattar degree hai aur vibration zyada lag rahi hai — chalu rakh sakte hain?"
               />
               <div className="flex items-center gap-2">
-                <Button size="sm" variant="primary" onClick={rerun} disabled={running}>
+                <Button size="sm" variant="primary" onClick={rerun} disabled={running || recording}>
                   <PlayCircle size={12} /> Run on this input
                 </Button>
+                {liveApi ? (
+                  <Button size="sm" variant={recording ? "danger" : "secondary"} onClick={() => void dictate()} disabled={running}>
+                    {recording ? <Square size={12} /> : <Mic size={12} />} {recording ? "Stop" : "Speak it (live)"}
+                  </Button>
+                ) : null}
                 <Button
                   size="sm"
                   variant="ghost"
@@ -251,9 +313,46 @@ export default function EvaluationPage() {
                   Clear
                 </Button>
                 <span className="text-[10.5px] text-faint">
-                  runs extractor → validator → authority gate
+                  {liveApi ? "Sarvam STT → grounded Sarvam-105B + rules → authority gate" : "runs extractor → validator → authority gate"}
                 </span>
               </div>
+              {recording ? <p className="text-[11.5px] text-primary">Listening… speak, then pause.</p> : null}
+              {live ? (
+                <div className="mt-1 space-y-1 rounded-lg border border-line bg-bg p-2 text-[11.5px]">
+                  {live.error ? <div className="text-critical">{live.error}</div> : null}
+                  {live.transcript ? (
+                    <div>
+                      <span className="text-faint">Transcript:</span> <span className="text-fg">“{live.transcript}”</span>
+                    </div>
+                  ) : null}
+                  {live.understanding ? (
+                    <>
+                      <div>
+                        <span className="text-faint">Intent:</span> <span className="font-medium text-fg">{live.understanding.intent}</span>
+                        {live.understanding.escalation ? (
+                          <span className="text-critical"> → escalated to {live.understanding.escalation.qualification}</span>
+                        ) : null}
+                      </div>
+                      <div>
+                        <span className="text-faint">Fields:</span>{" "}
+                        {live.understanding.values.length
+                          ? live.understanding.values
+                              .map((v) => `${getField(v.fieldId)?.label ?? v.fieldId} = ${v.value}${v.unit ? " " + v.unit : ""} (${Math.round((v.confidence ?? 0) * 100)}%)`)
+                              .join(" · ")
+                          : "none extracted — the copilot would ask again"}
+                      </div>
+                      {live.understanding.answer ? (
+                        <div>
+                          <span className="text-faint">Answer:</span> {live.understanding.answer}
+                        </div>
+                      ) : null}
+                      <div className="font-mono text-faint">
+                        {live.sttMs ? `STT ${live.sttMs} ms · ` : ""}understanding {live.understanding.latencyMs} ms · {live.understanding.engine}
+                      </div>
+                    </>
+                  ) : null}
+                </div>
+              ) : null}
             </div>
           </Card>
         </div>

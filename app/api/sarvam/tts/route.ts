@@ -1,79 +1,60 @@
 import { currentWorker } from "@/lib/account";
 import { NextResponse } from "next/server";
+import { MODELS, SUPPORTED_LANGS, SarvamError, sarvamKey, textToSpeech, translate } from "@/lib/server/sarvam";
+import { speakable } from "@/lib/voice/phrases";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 30;
 
 /**
- * Server-side Sarvam text-to-speech proxy.
- * Contract: POST https://api.sarvam.ai/text-to-speech (JSON), model bulbul:v3,
- * text 1-2500 chars, returns { request_id, audios: [base64, ...] }.
- *
- * Without a key the route returns `mode: "simulated"`; the browser then falls
- * back to the device's own speech synthesis, and the UI says so.
+ * Text-to-speech with optional translation.
+ * Body: { text, language_code, source_language_code? }
+ * When the copilot's reply is written in English/Hindi but the worker chose
+ * another language, the text is translated with Sarvam first, then spoken by
+ * bulbul:v3. The translated text is returned so the screen shows what was said.
  */
 export async function POST(req: Request) {
-  if (!currentWorker()) return NextResponse.json({error: "Login required"}, {status: 401});
+  if (!currentWorker()) return NextResponse.json({ error: "Login required" }, { status: 401 });
   const t0 = Date.now();
-  const key = process.env.SARVAM_API_KEY;
-
-  let body: { text?: string; language_code?: string; speaker?: string };
+  let body: { text?: string; language_code?: string; source_language_code?: string; speaker?: string };
   try {
     body = (await req.json()) as typeof body;
   } catch {
     return NextResponse.json({ error: "Expected JSON body" }, { status: 400 });
   }
+  const original = (body.text ?? "").trim().slice(0, 2000);
+  const lang = (SUPPORTED_LANGS as readonly string[]).includes(body.language_code ?? "") ? body.language_code! : "hi-IN";
+  const source = (SUPPORTED_LANGS as readonly string[]).includes(body.source_language_code ?? "") ? body.source_language_code! : lang;
+  if (!original) return NextResponse.json({ error: "Empty text" }, { status: 400 });
 
-  const text = (body.text ?? "").slice(0, 2500);
-  const languageCode = body.language_code ?? "hi-IN";
-
-  if (!text.trim()) {
-    return NextResponse.json({ error: "Empty text" }, { status: 400 });
-  }
-
-  if (!key) {
-    return NextResponse.json({
-      mode: "simulated",
-      provider: "device speech synthesis (no SARVAM_API_KEY)",
-      latencyMs: Date.now() - t0,
-      note: "Add SARVAM_API_KEY to .env.local for bulbul voices.",
-    });
+  if (!sarvamKey()) {
+    return NextResponse.json({ text: original, mode: "simulated", provider: "device speech synthesis", latencyMs: Date.now() - t0 });
   }
 
   try {
-    const res = await fetch("https://api.sarvam.ai/text-to-speech", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "api-subscription-key": key,
-      },
-      body: JSON.stringify({
-        text,
-        language_code: languageCode,
-        model: "bulbul:v3",
-        ...(body.speaker ? { speaker: body.speaker } : {}),
-        output_audio_codec: "wav",
-        enable_preprocessing: true,
-      }),
-    });
-    const json = (await res.json()) as { audios?: string[]; error?: unknown };
-    if (!res.ok) {
-      return NextResponse.json(
-        { error: "Sarvam TTS failed", status: res.status, detail: json },
-        { status: res.status },
-      );
+    let text = original;
+    let translateMs = 0;
+    if (source !== lang) {
+      const t1 = Date.now();
+      text = await translate(original, source, lang).catch(() => original);
+      translateMs = Date.now() - t1;
     }
+    const audioBase64 = await textToSpeech(speakable(text, lang), lang, body.speaker);
     return NextResponse.json({
-      audioBase64: (json.audios ?? []).join(""),
-      mime: "audio/wav",
+      text,
+      audioBase64,
+      mime: "audio/mpeg",
       mode: "live",
-      provider: "sarvam bulbul:v3",
+      provider: `sarvam ${MODELS.tts}${source !== lang ? ` + ${MODELS.translate}` : ""}`,
+      translateMs,
       latencyMs: Date.now() - t0,
     });
   } catch (e) {
+    const status = e instanceof SarvamError ? e.status : 502;
     return NextResponse.json(
-      { error: "Could not reach Sarvam", detail: String(e), mode: "simulated", latencyMs: Date.now() - t0 },
-      { status: 502 },
+      { text: original, error: e instanceof Error ? e.message : "Text-to-speech failed", mode: "live", latencyMs: Date.now() - t0 },
+      { status: status >= 400 && status < 600 ? status : 502 },
     );
   }
 }
