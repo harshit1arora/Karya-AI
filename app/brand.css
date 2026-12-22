@@ -1,0 +1,109 @@
+@import "../components/landing-colors.css";
+
+html:root {
+  --yellow:#ffe600;
+  --charcoal:#2e2e38;
+  --display:"Inter Tight",Arial,sans-serif;
+  --bg:#fff; --surface:#fff; --elevated:#f5f5f7;
+  --fg:#2e2e38; --muted:#50505b; --faint:#61616c;
+  --line:#dddde2; --line-strong:#93939c;
+  --lime:var(--yellow); --primary:#2e2e38; --primary-fg:#fff;
+  --primary-hover:#17171d; --primary-soft:#fff9bf;
+  color-scheme:light;
+}
+html:root.dark {
+  --bg:#19191f; --surface:#25252e; --elevated:#32323d;
+  --fg:#fff; --muted:#d3d3dc; --faint:#bebec9;
+  --line:#43434e; --line-strong:#757582;
+  --primary:#ffe600; --primary-fg:#202027; --primary-hover:#ffef5a; --primary-soft:#413e26;
+  color-scheme:dark;
+}
+html body {background:var(--bg);color:var(--fg);font-family:var(--display)}
+body :is(.entry,.public-home,.welcomeStudio,.worker-layout,.studio) :is(h1,h2,h3,.welcomeWords) {
+  font-family:var(--display);font-weight:700;letter-spacing:-.035em;line-height:1.1
+}
+body :is(.entry,.public-home,.welcomeStudio,.worker-layout) :is(button,.worker-button,.outline-action,input,select,.profileRow) {border-radius:2px}
+body :is(.entry-form,.desk,.worker-content,.public-home) .worker-button,
+body .landing-nav .signup-link,body .welcomeBody .advance,body .public-home .footer-up {
+  background:var(--yellow);color:#202027;border:1px solid var(--yellow);font-weight:700;border-radius:2px;box-shadow:none;
+}
+body :is(.entry-form,.desk,.worker-content,.public-home) .worker-button:hover,
+body .landing-nav .signup-link:hover,body .welcomeBody .advance:hover,body .public-home .footer-up:hover {
+  background:#ffef64;color:#17171d;
+}
+body :is(a,button,input,select):focus-visible {outline:3px solid var(--fg);outline-offset:3px;box-shadow:0 0 0 3px var(--yellow)}
+body button.theme-switch {display:inline-grid;place-items:center;width:42px;height:42px;flex:none;cursor:pointer;color:inherit;background:transparent;border:1px solid var(--line);border-radius:2px}
+body button.theme-switch:hover{background:var(--yellow);color:#202027}
+body .entry>.theme-switch {position:absolute;right:16px;top:16px;z-index:10;background:var(--surface);color:var(--fg)}
+body .entry>a:first-of-type {border-radius:2px;background:#1a1a20}
+body .entry .entry-form {padding-top:74px;padding-bottom:40px}
+body .entry .entry-form :is(.switcher,.switcher a){border-radius:0}
+body .entry .switcher [aria-current]{background:var(--charcoal);color:white;box-shadow:inset 0 -4px var(--yellow)}
+body .entry .entry-form :is(.guest-entry button){background:var(--surface);color:var(--fg);border:1px solid var(--fg)}
+body .entry .entry-form .guest-entry button:hover{background:var(--elevated)}
+body .entry .entry-form input {background:var(--surface);color:var(--fg);border:1px solid var(--line-strong)}
+body .entry .field-cover {color:white;background:linear-gradient(0deg,#15151df7,transparent 90%),url(/fieldwork.webp) center/cover}
+body .entry .cover-story h2 {font-size:clamp(34px,4.2vw,68px)}
+body .entry .cover-story h2:before,.welcomeWords:before,.desk article:before {
+  content:"";display:block;width:60px;height:5px;background:var(--yellow);margin-bottom:18px
+}
+body .welcomeStudio {background:var(--bg);color:var(--fg);color-scheme:inherit;font-family:var(--display)}
+.setup-tools{display:flex;align-items:center;gap:16px}
+body .welcomeStudio aside {background:linear-gradient(0deg,#16161ef7,transparent 94%),url(/fieldwork.webp) center/cover}
+body .welcomeWords {color:white;right:9%;font-size:clamp(36px,4vw,64px)}
+body .welcomeWords p{font:400 18px/1.5 var(--display)}
+body .welcomeBody :is(p,em,main small) {color:var(--muted)}
+body .welcomeBody h1{font-size:clamp(34px,3.6vw,54px)}
+body .welcomeBody :is(.choiceLine button,.profileRow,label input,select,.wizardButtons button:not(.advance)) {
+  color:var(--fg);background:var(--surface);border:1px solid var(--line-strong);box-shadow:none
+}
+body .welcomeBody .profileRow {
+  padding:14px 16px;
+  border:0;
+  border-bottom:1px solid var(--line);
+  color:var(--muted);
+  gap:10px;
+}
+body .welcomeBody .profileRow strong {color:var(--fg);font-weight:650}
+body .welcomeBody .profileRow svg {flex:none}
+body .welcomeBody .profileRow:hover {box-shadow:inset 4px 0 var(--yellow)}
+body .welcomeBody .profileRow:first-of-type {border-top:1px solid var(--line)}
+body .welcomeBody :is(.choiceLine button,.profileRow):hover{background:var(--elevated);border-color:var(--fg)}
+body .welcomeBody .choiceLine button[aria-checked=true] {background:var(--charcoal);color:white;border-color:var(--charcoal);box-shadow:inset 5px 0 var(--yellow)}
+body .choiceLine button[aria-checked=true] em{color:#efeff3}
+body .choiceLine button[aria-checked=true] b {background:var(--yellow);color:#202027}
+body .wizardProgress i {background:var(--line);border-radius:0}
+body .wizardProgress .active {background:var(--yellow)}
+body .worker-side {background:var(--charcoal);color:white}
+body .worker-side :is(.side-person,nav a,form button){border-radius:0;border-color:#676773}
+body .worker-side :is(.side-person span,nav [aria-current]) {background:var(--yellow);color:#202027}
+body .worker-side .theme-switch {border-color:#73737f}
+body .worker-content {background:var(--elevated);color:var(--fg)}
+body .desk .portrait {background:var(--line);box-shadow:none}
+body .desk article {box-shadow:none;border-radius:0}
+body .desk h1 {font-size:clamp(32px,4vw,54px)}
+body .desk h2 {font-size:clamp(26px,3vw,40px)}
+body .desk progress::-webkit-progress-value {background:var(--yellow)}
+body .desk progress::-webkit-progress-bar {background:var(--line-strong)}
+body .studio,body .studio.night {
+ --plum:var(--fg);--fog:var(--surface);--rule:var(--line);--accent:var(--yellow);--ink:#202027;
+ background:var(--elevated);color:var(--fg);font-family:var(--display)
+}
+body .studio .sky {background:var(--line);box-shadow:none;opacity:.6}
+body .studio .ridge,body .studio.night .ridge {background:var(--charcoal);border-radius:0;transform:rotate(-8deg);opacity:1;bottom:-47%}
+body .studio .ridge.near {height:6px;left:-10%;bottom:16%;background:var(--yellow)}
+body .studio :is(header div,header b svg,.dock small,.pending,.dock p,.lesson,.handoff,form) {border-radius:4px;box-shadow:0 6px 24px #10101814}
+body .studio .speak.live{background:#c3203a!important;color:white}
+body .studio .speech option {background:var(--surface);color:var(--fg)}
+body .studio h1 {font-size:clamp(26px,4.6vh,48px)}
+body .studio h1.long {font-size:clamp(19px,3.1vh,32px)}
+@media(max-width:760px){
+ body .entry .entry-form {padding-top:26px}
+ body .entry .field-cover{min-height:230px}
+ body .entry .cover-story h2 {font-size:30px}
+ body .welcomeBody h1{font-size:32px}
+ .setup-tools{gap:7px}
+ body .welcomeBody header span{font-size:17px;gap:6px}
+ body .welcomeBody header small{font-size:12px}
+ body .worker-side .theme-switch{align-self:center}
+}

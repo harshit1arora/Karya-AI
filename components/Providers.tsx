@@ -25,13 +25,14 @@ export function Providers({ children }: { children: React.ReactNode }) {
     try {
       const saved = localStorage.getItem("karya-display-theme");
       if (saved === "dark" || saved === "light") useAppStore.getState().setTheme(saved);
-      else if (!location.pathname.startsWith("/app")) useAppStore.setState({theme:"dark"});
+      else useAppStore.setState({theme:matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"});
     } catch {}
     void boot();
   }, [boot]);
 
   useEffect(() => {
     applyTheme(theme);
+    document.querySelectorAll('meta[name="theme-color"]').forEach(el=>el.setAttribute("content",theme==="dark"?"#1a1a20":"#ffffff"));
   }, [theme]);
 
   useEffect(() => {

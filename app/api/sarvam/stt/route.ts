@@ -1,6 +1,12 @@
+import { allowed, tooLarge } from "@/lib/limits";
 import { currentWorker } from "@/lib/account";
 import { NextResponse } from "next/server";
-import { MODELS, SarvamError, sarvamKey, speechToText } from "@/lib/server/sarvam";
+import {
+  MODELS,
+  SarvamError,
+  sarvamKey,
+  speechToText,
+} from "@/lib/server/sarvam";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,13 +19,21 @@ const MAX_BYTES = 8 * 1024 * 1024; // ~30 s of opus is far below this
  * codemix mode. Never invents words: an empty result stays empty.
  */
 export async function POST(req: Request) {
-  if (!currentWorker()) return NextResponse.json({ error: "Login required" }, { status: 401 });
+  const user = await currentWorker();
+  if (!user)
+    return NextResponse.json({ error: "Login required" }, { status: 401 });
+  if (!allowed("speech:" + user.id, 60))
+    return new Response(null, { status: 429 });
+  if (tooLarge(req, 3100000)) return new Response(null, { status: 413 });
   const t0 = Date.now();
   let form: FormData;
   try {
     form = await req.formData();
   } catch {
-    return NextResponse.json({ error: "Expected multipart/form-data" }, { status: 400 });
+    return NextResponse.json(
+      { error: "Expected multipart/form-data" },
+      { status: 400 },
+    );
   }
   const file = form.get("file");
   const languageCode = String(form.get("language_code") ?? "hi-IN");
@@ -33,11 +47,17 @@ export async function POST(req: Request) {
       latencyMs: Date.now() - t0,
     });
   }
-  if (!(file instanceof Blob) || file.size === 0) {
-    return NextResponse.json({ error: "No audio received" }, { status: 400 });
-  }
-  if (file.size > MAX_BYTES) {
-    return NextResponse.json({ error: "Recording too long. Keep each note under 30 seconds." }, { status: 413 });
+
+  if (
+    !(file instanceof Blob) ||
+    !file.size ||
+    file.size > 3000000 ||
+    !/^audio\/(webm|mp4|ogg|wav|mpeg)(;|$)/.test(file.type)
+  ) {
+    return NextResponse.json(
+      { error: "Recording too long. Keep each note under 30 seconds." },
+      { status: 413 },
+    );
   }
 
   try {
@@ -54,9 +74,7 @@ export async function POST(req: Request) {
     const status = e instanceof SarvamError ? e.status : 502;
     return NextResponse.json(
       {
-        error: e instanceof Error ? e.message : "Speech-to-text failed",
-        hint: status === 403 || status === 401 ? "Check SARVAM_API_KEY." : status === 429 ? "Rate limited, try again." : undefined,
-        mode: "live",
+      error: "Voice provider unavailable", mode: "live",
         latencyMs: Date.now() - t0,
       },
       { status: status >= 400 && status < 600 ? status : 502 },

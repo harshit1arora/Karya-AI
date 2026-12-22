@@ -271,6 +271,7 @@ function taskThree(): Task {
     photo("E-102", "S2", "nameplate", "none", "Nameplate close-up", -178),
     photo("E-103", "S3", "leak", "none", "Leak area photograph", -170, "leak-visible"),
     photo("E-104", "S4", "gauge", "none", "Gauge / display reading", -160, undefined, 92),
+    {id:"E-106",type:"note",label:"Worker remarks",stepId:"S3",capturedAt:iso(-170),quality:"good",service:"worker-entry",version:1,simulated:true,transcript:"Slight seep at the gland; bearing noise on DE side."},
     photo("E-105", "S5", "doc", "none", "Service log page", -150),
   ];
 
@@ -286,7 +287,7 @@ function taskThree(): Task {
     insulation_resistance: fv({ fieldId: "insulation_resistance", value: 42, unit: "MΩ", state: "confirmed", confidence: 0.93, evidenceId: "E-105" }),
     remaining_service_hours: fv({ fieldId: "remaining_service_hours", value: 20, unit: "h", state: "unverified", sourceKind: "calculated", confidence: null }),
     temperature_margin: fv({ fieldId: "temperature_margin", value: -2, unit: "°C", state: "unverified", sourceKind: "calculated", confidence: null }),
-    worker_remarks: fv({ fieldId: "worker_remarks", value: "Slight seep at the gland; bearing noise on DE side.", state: "confirmed", sourceKind: "reported", confidence: 0.9, confirmedBy: "worker" }),
+    worker_remarks: fv({ fieldId: "worker_remarks", evidenceId:"E-106", value: "Slight seep at the gland; bearing noise on DE side.", state: "confirmed", sourceKind: "reported", confidence: 0.9, confirmedBy: "worker" }),
   };
 
   return baseTask({

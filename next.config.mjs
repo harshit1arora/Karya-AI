@@ -1,7 +1,8 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  devIndicators: false,
   reactStrictMode: true,
-  eslint: { ignoreDuringBuilds: true },
+  poweredByHeader: false,
   images: { unoptimized: true },
 };
 

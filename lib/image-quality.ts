@@ -103,6 +103,7 @@ export function analyzeCanvas(canvas: HTMLCanvasElement): QualityMetrics {
 }
 
 export async function analyzeFile(file: File | Blob): Promise<{ dataUrl: string; metrics: QualityMetrics }> {
+  if(file.size>12000000 || !/^image\/(jpeg|png|webp)$/.test(file.type))throw Error("Choose a JPEG, PNG or WebP under 12 MB.");
   const dataUrl = await new Promise<string>((resolve, reject) => {
     const fr = new FileReader();
     fr.onload = () => resolve(String(fr.result));
@@ -116,9 +117,11 @@ export async function analyzeFile(file: File | Blob): Promise<{ dataUrl: string;
     i.src = dataUrl;
   });
   const canvas = document.createElement("canvas");
-  canvas.width = img.naturalWidth;
-  canvas.height = img.naturalHeight;
+  const scale=Math.min(1,1440/Math.max(img.naturalWidth,img.naturalHeight));
+  canvas.width = Math.round(img.naturalWidth*scale);
+  canvas.height = Math.round(img.naturalHeight*scale);
   const ctx = canvas.getContext("2d");
-  if (ctx) ctx.drawImage(img, 0, 0);
-  return { dataUrl, metrics: analyzeCanvas(canvas) };
+  if (!ctx) throw Error("Image preview unavailable");
+  ctx.drawImage(img,0,0,canvas.width,canvas.height);
+  return { dataUrl:canvas.toDataURL("image/jpeg",0.82), metrics: analyzeCanvas(canvas) };
 }

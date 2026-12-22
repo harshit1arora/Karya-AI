@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import {WorkProfile} from "@/components/shell/AppShell";
+import {useContext, useState } from "react";
 import {
   Accessibility,
   Check,
@@ -21,6 +22,8 @@ import { BUILD_STAMP } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 
 export default function SettingsPage() {
+  const profile=useContext(WorkProfile);
+  const maintenance=profile?.profession==="Maintenance technician";
   const voice = useAppStore((s) => s.voice);
   const setVoice = useAppStore((s) => s.setVoice);
   const setLang = useAppStore((s) => s.setLang);
@@ -111,7 +114,7 @@ export default function SettingsPage() {
             <div className="flex items-center justify-between rounded-lg border border-line px-2.5 py-1.5">
               <div>
                 <div className="text-[12.5px] text-fg">Simulate offline</div>
-                <div className="text-[10.5px] text-faint">Queues captures locally and syncs on reconnect</div>
+                <div className="text-[10.5px] text-faint">Use local drafts. Submit manually when connected.</div>
               </div>
               <Switch checked={!online} onChange={(v) => setOnline(!v)} label="Simulate offline" />
             </div>
@@ -128,9 +131,7 @@ export default function SettingsPage() {
               <KeyValue k="Extraction" v="deterministic rule engine" />
               <KeyValue k="Credentials" v="server-side only (.env.local)" />
               <p className="mt-1.5 text-[10.5px] leading-relaxed text-faint">
-                Without <code className="font-mono">SARVAM_API_KEY</code> the app runs the labelled demo
-                pipeline: the scripted utterance is transcribed, then the same deterministic extractor runs.
-                Simulated output is always marked as such in the conversation.
+                If voice is unavailable, type your observation. No sample answer is substituted.
               </p>
             </div>
           </div>
@@ -139,22 +140,24 @@ export default function SettingsPage() {
         <Card>
           <CardHeader title="Data on this device" icon={<Database size={13} />} />
           <div className="space-y-1.5 p-3">
-            <KeyValue k="Tasks in workspace" v={String(tasks.length)} />
-            <KeyValue k="Evidence items" v={String(evidenceCount)} />
+            {maintenance&&<><KeyValue k="Tasks in workspace" v={String(tasks.length)} />
+            <KeyValue k="Evidence items" v={String(evidenceCount)} /></>}
             <KeyValue k="Draft storage" v="IndexedDB + localStorage" />
             <KeyValue k="Build" v={BUILD_STAMP} mono />
             <div className="mt-1 flex flex-wrap gap-1.5">
               <Button
                 size="sm"
                 variant="secondary"
-                onClick={() => {
-                  void clearAll();
-                  notify("Offline cache cleared", "ok");
+                onClick={async () => {
+                  if(!window.confirm("Remove drafts and attachments from this browser? Unsynced work will be lost. Shared reports will stay on the server."))return;
+                  await clearAll();
+                  await useAppStore.persist.clearStorage();
+                  window.location.reload();
                 }}
               >
                 <Trash2 size={11} /> Clear offline cache
               </Button>
-              <Button
+              {maintenance&&<Button
                 size="sm"
                 variant={confirmReset ? "danger" : "secondary"}
                 onClick={() => {
@@ -170,12 +173,10 @@ export default function SettingsPage() {
                 }}
               >
                 <RefreshCw size={11} /> {confirmReset ? "Confirm reset" : "Reset demo data"}
-              </Button>
+              </Button>}
             </div>
             <p className="mt-1 text-[10.5px] leading-relaxed text-faint">
-              All task data in this build is synthetic and clearly labelled. Nothing here is a real
-              inspection record, and no data leaves your device except the calls you make to the Sarvam API
-              routes when a key is configured.
+              These are practice tasks. Drafts stay in this browser. Submitting shares the report and attached files with authorized reviewers. Live voice uses Sarvam. Keep personal and patient information out of practice evidence.
             </p>
           </div>
         </Card>

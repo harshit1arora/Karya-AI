@@ -1,0 +1,201 @@
+.desk {
+  max-width: 820px;
+  margin: 2vh auto;
+  overflow-wrap: anywhere;
+}
+.desk header,
+.desk footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.desk header {
+  padding: 0 3% 20px;
+}
+.desk header a,
+.desk footer a {
+  color: var(--muted);
+  font-weight: 550;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.desk header a:hover,
+.desk footer a:hover {
+  text-decoration: underline;
+}
+.desk h1,
+.desk h2 {
+  font-family: "Instrument Serif", serif;
+  font-weight: 400;
+  line-height: 1.07;
+  margin: 10px 0;
+}
+.desk h1 {
+  font-size: clamp(34px, 5vw, 65px);
+}
+.desk h2 {
+  font-size: clamp(30px, 4vw, 48px);
+}
+.portrait {
+  width: clamp(87px, 18vw, 172px);
+  aspect-ratio: 1;
+  flex: none;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  box-shadow: inset 0 -10px 32px #21331a22;
+  cursor: pointer;
+  color: #162c2e;
+  border-radius: 50%;
+}
+.desk article {
+  padding: clamp(18px, 4vw, 42px);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  box-shadow: 0 10px 30px #142d2010;
+}
+.desk progress {
+  display: block;
+  width: 100%;
+  margin: 24px 0 8px;
+  height: 8px;
+  border: 0;
+  accent-color: #619629;
+}
+.desk progress::-webkit-progress-bar {
+  background: var(--line);
+  border-radius: 8px;
+}
+.desk progress::-webkit-progress-value {
+  background: #699638;
+  border-radius: 8px;
+}
+.desk small,
+.desk .hint {
+  color: var(--muted);
+  font-size: 15px;
+}
+.desk p {
+  font-size: 20px;
+  line-height: 1.45;
+  margin: 20px 0 8px;
+}
+.desk .hint {
+  margin: 6px 0;
+}
+.desk .worker-button {
+  margin-top: 20px;
+  min-height: 50px;
+  display: inline-flex;
+  justify-content: center;
+  gap: 12px;
+  padding: 13px 28px;
+  background: #ccf56b;
+  color: #17220b;
+  border-radius: 32px;
+}
+.desk footer {
+  padding: 18px;
+}
+.desk a:focus-visible,
+.desk button:focus-visible {
+  outline: 3px solid #5894da;
+  outline-offset: 3px;
+}
+@media (max-width: 560px) {
+  .desk {
+    margin-top: 0;
+  }
+  .desk header a {
+    font-size: 13px;
+  }
+  .desk .worker-button {
+    width: 100%;
+  }
+  .desk p {
+    font-size: 17px;
+  }
+  .desk footer {
+    flex-wrap: wrap;
+  }
+}
+.handoff label {
+  display: block;
+  margin-top: 18px;
+}
+.handoff .pick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid var(--line-strong);
+  padding: 14px 20px;
+  cursor: pointer;
+  width: fit-content;
+  border-radius: 14px;
+  margin: 20px 0;
+}
+.handoff .pick:focus-within {
+  outline: 2px solid var(--primary);
+}
+.handoff input[type="text"],
+.handoff textarea {
+  display: block;
+  border-radius: 12px;
+  padding: 12px;
+  width: 100%;
+  margin-top: 6px;
+  border: 1px solid var(--line-strong);
+  background: var(--bg);
+  color: var(--fg);
+  font-size: 18px;
+}
+.handoff img,
+.handoff audio {
+  max-width: 100%;
+  max-height: 265px;
+  margin-top: 12px;
+  border-radius: 12px;
+}
+.handoff button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.proof {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+.proof button {
+  text-decoration: underline;
+}
+.proof details {
+  min-width: 0;
+}
+.handoff [role="alert"] {
+  border-left: 4px solid #f29c58;
+  padding-left: 12px;
+}
+.handoff .pick {
+  position: relative;
+  max-width: 100%;
+}
+.handoff input[type="file"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  overflow: hidden;
+  clip: auto;
+  margin: 0;
+}
+.handoff {
+  min-width: 0;
+}

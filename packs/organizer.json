@@ -1,0 +1,12 @@
+[
+  {
+    "id":"delivery","version":1,"title":"Delivery count check","organizer":"Kaarya AI practice","synthetic":true,
+    "steps":[
+      {"id":"identify","title":"Identify the delivery","instruction":"Read the reference from the package label. Leave names and addresses out.","fields":[{"id":"reference","label":"Delivery reference","type":"text","required":true}]},
+      {"id":"receipt","title":"Check the delivery slip","instruction":"Attach a clear photo of the practice slip and copy the listed quantity.","fields":[{"id":"listed","label":"Listed quantity","type":"number","unit":"items","min":1,"max":10000,"integer":true,"required":true,"evidence":[{"type":"document","min":1}]}]},
+      {"id":"count","title":"Record your count","instruction":"Count the items you can see. Record any difference for the reviewer.","fields":[{"id":"counted","label":"Items received","type":"number","unit":"items","integer":true,"min":0,"max":10000,"required":true},{"id":"condition","label":"Package appearance","type":"choice","choices":["Intact","Visible damage","Unclear"],"required":true},{"id":"note","label":"Note for the reviewer","type":"text","required":false}]}
+    ],
+    "calculations":[{"id":"difference","label":"Received minus listed","op":"subtract","left":"counted","right":"listed","unit":"items","precision":0}],
+    "rules":[{"id":"reconcile","left":"difference","op":"eq","right":0,"severity":"review","message":"Counts differ. Ask the reviewer to reconcile the slip and the physical count."}]
+  }
+]

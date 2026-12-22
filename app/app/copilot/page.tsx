@@ -4,7 +4,18 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, Camera, Check, Headphones, MessageSquare, Send, Square, Volume2, X, Zap } from "lucide-react";
+import {
+  ArrowRight,
+  Camera,
+  Check,
+  Headphones,
+  MessageSquare,
+  Send,
+  Square,
+  Volume2,
+  X,
+  Zap,
+} from "lucide-react";
 import { Button, Card, Input } from "@/components/ui";
 import { IntelPanel } from "@/components/copilot/IntelPanel";
 import { CaptureDialog } from "@/components/copilot/CaptureDialog";
@@ -73,31 +84,47 @@ export default function CopilotPage() {
   };
 
   const stepMessages = useMemo(
-    () => (task && step ? task.messages.filter((m) => m.stepId === step.id) : []),
+    () =>
+      task && step ? task.messages.filter((m) => m.stepId === step.id) : [],
     [task, step],
   );
 
   useEffect(() => {
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
+    scrollRef.current?.scrollTo({
+      top: scrollRef.current.scrollHeight,
+      behavior: "smooth",
+    });
   }, [stepMessages.length, agent.state]);
 
   const outcomes = useMemo(() => (task ? evaluateRules(task) : []), [task]);
 
   if (!task) {
-    return <div className="py-16 text-center text-[13.5px] text-muted">Loading your checklist…</div>;
+    return (
+      <div className="py-16 text-center text-[13.5px] text-muted">
+        Loading your checklist…
+      </div>
+    );
   }
   if (!step) return <Link href="/app/tasks">Return to tasks</Link>;
-
+  if (task.state === "Expert Review" || task.state === "Reviewed")
+    return (
+      <Link href={"/app/dossiers/" + task.id}>
+        This task was submitted. View report
+      </Link>
+    );
   const checks = requirements(task, step);
   const ready = checks.every((c) => c.done);
   const last = step.order === TASK_PACK.steps.length;
-  const stepOutcomes = outcomes.filter((o) => o.stepId === step.id && o.result !== "pass");
+  const stepOutcomes = outcomes.filter(
+    (o) => o.stepId === step.id && o.result !== "pass",
+  );
   const busy = agent.state === "listening" || agent.state === "processing";
   const hasPrompt = stepMessages.some((m) => m.kind === "prompt");
 
   function talk() {
     // first tap on a fresh step: speak its instruction, then listen
-    if (!hasPrompt && agent.state === "ready") void agent.promptStep(step!.id, { listenAfter: true });
+    if (!hasPrompt && agent.state === "ready")
+      void agent.promptStep(step!.id, { listenAfter: true });
     else agent.press();
   }
 
@@ -112,14 +139,21 @@ export default function CopilotPage() {
     <div className="guided-worker space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <small className="section-label">
-          {task.synthetic ? "Practice checklist" : "Field checklist"} · Step {step.order} of {TASK_PACK.steps.length}
+          {task.synthetic ? "Practice checklist" : "Field checklist"} · Step{" "}
+          {step.order} of {TASK_PACK.steps.length}
         </small>
         <span
           className={cn(
             "ml-auto inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10.5px] font-medium",
-            liveApi ? "border-success/40 text-success" : "border-warning/40 text-warning",
+            liveApi
+              ? "border-success/40 text-success"
+              : "border-warning/40 text-warning",
           )}
-          title={liveApi ? "Sarvam saaras:v4 · sarvam-105b · bulbul:v3" : "No API key: labelled demo pipeline"}
+          title={
+            liveApi
+              ? "Sarvam saaras:v4 · sarvam-105b · bulbul:v3"
+              : "No API key: labelled demo pipeline"
+          }
         >
           <Zap size={10} /> {liveApi ? "Sarvam AI live" : "Demo pipeline"}
         </span>
@@ -135,11 +169,19 @@ export default function CopilotPage() {
         <ul className="step-needs" aria-label="Step requirements">
           {checks.map((c, i) => (
             <li key={i}>
-              <span aria-label={c.done ? "Complete" : "Needed"}>{c.done ? "✓" : "○"}</span>
+              <span aria-label={c.done ? "Complete" : "Needed"}>
+                {c.done ? "✓" : "○"}
+              </span>
               {hi
-                ? getField(step.fieldIds.find((id) => getField(id)?.label === c.label) ?? "")?.labelHi ??
+                ? (getField(
+                    step.fieldIds.find(
+                      (id) => getField(id)?.label === c.label,
+                    ) ?? "",
+                  )?.labelHi ??
                   EVIDENCE_HI[c.label] ??
-                  (c.label.startsWith("Resolve") ? "विरोधाभासी रीडिंग सुलझाएँ" : c.label)
+                  (c.label.startsWith("Resolve")
+                    ? "विरोधाभासी रीडिंग सुलझाएँ"
+                    : c.label))
                 : c.label}
             </li>
           ))}
@@ -154,7 +196,11 @@ export default function CopilotPage() {
 
       <Card className="overflow-hidden">
         {/* conversation for this step */}
-        <div ref={scrollRef} className="max-h-[340px] space-y-2 overflow-y-auto px-3 py-3" aria-live="polite">
+        <div
+          ref={scrollRef}
+          className="max-h-[340px] space-y-2 overflow-y-auto px-3 py-3"
+          aria-live="polite"
+        >
           {stepMessages.length === 0 ? (
             <p className="py-4 text-center text-[13px] text-muted">
               {hi
@@ -163,7 +209,13 @@ export default function CopilotPage() {
             </p>
           ) : (
             stepMessages.slice(-12).map((m) => (
-              <div key={m.id} className={cn("flex", m.role === "worker" ? "justify-end" : "justify-start")}>
+              <div
+                key={m.id}
+                className={cn(
+                  "flex",
+                  m.role === "worker" ? "justify-end" : "justify-start",
+                )}
+              >
                 <div
                   className={cn(
                     "max-w-[85%] rounded-2xl px-3 py-2 text-[13.5px] leading-relaxed",
@@ -177,9 +229,16 @@ export default function CopilotPage() {
                   )}
                 >
                   <div>{m.text}</div>
-                  <div className={cn("mt-1 flex items-center gap-2 text-[10px]", m.role === "worker" ? "text-primary-fg/75" : "text-faint")}>
+                  <div
+                    className={cn(
+                      "mt-1 flex items-center gap-2 text-[10px]",
+                      m.role === "worker" ? "text-primary-fg/75" : "text-faint",
+                    )}
+                  >
                     <span>{fmtTime(m.at)}</span>
-                    {m.role === "worker" && m.simulated ? <span>· demo line</span> : null}
+                    {m.role === "worker" && m.simulated ? (
+                      <span>· demo line</span>
+                    ) : null}
                     {m.role === "copilot" ? (
                       <button
                         className="inline-flex items-center gap-0.5 hover:text-fg"
@@ -196,7 +255,9 @@ export default function CopilotPage() {
           )}
           {agent.state === "processing" && agent.heard ? (
             <div className="flex justify-end">
-              <div className="max-w-[85%] rounded-2xl rounded-br-md bg-primary/60 px-3 py-2 text-[13.5px] text-primary-fg">{agent.heard}</div>
+              <div className="max-w-[85%] rounded-2xl rounded-br-md bg-primary/60 px-3 py-2 text-[13.5px] text-primary-fg">
+                {agent.heard}
+              </div>
             </div>
           ) : null}
         </div>
@@ -214,15 +275,26 @@ export default function CopilotPage() {
                 {hi ? "पुष्टि करें:" : "Confirm:"}{" "}
                 <strong>
                   {agent.pending
-                    .map((p) => `${(hi ? getField(p.fieldId)?.labelHi : getField(p.fieldId)?.label) ?? p.fieldId} ${p.value === "true" ? (hi ? "हाँ" : "yes") : p.value}${p.unit && p.value !== "true" ? ` ${p.unit}` : ""}`)
+                    .map(
+                      (p) =>
+                        `${(hi ? getField(p.fieldId)?.labelHi : getField(p.fieldId)?.label) ?? p.fieldId} ${p.value === "true" ? (hi ? "हाँ" : "yes") : p.value}${p.unit && p.value !== "true" ? ` ${p.unit}` : ""}`,
+                    )
                     .join(" · ")}
                 </strong>
               </span>
               <span className="ml-auto flex gap-1.5">
-                <Button size="sm" variant="primary" onClick={() => void agent.answerPending(true)}>
+                <Button
+                  size="sm"
+                  variant="primary"
+                  onClick={() => void agent.answerPending(true)}
+                >
                   <Check size={13} /> {hi ? "हाँ, सही" : "Yes"}
                 </Button>
-                <Button size="sm" variant="secondary" onClick={() => void agent.answerPending(false)}>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => void agent.answerPending(false)}
+                >
                   <X size={13} /> {hi ? "नहीं" : "No"}
                 </Button>
               </span>
@@ -233,7 +305,13 @@ export default function CopilotPage() {
         {/* voice dock */}
         <div className="border-t border-line bg-bg/60 px-3 py-3">
           <div className="flex items-center gap-3">
-            <VoiceOrb state={agent.state} onPress={talk} lang={lang} level={agent.level} disabled={agent.state === "processing"} />
+            <VoiceOrb
+              state={agent.state}
+              onPress={talk}
+              lang={lang}
+              level={agent.level}
+              disabled={agent.state === "processing"}
+            />
             <div className="min-w-0 flex-1 space-y-2">
               <div className="flex items-center gap-1.5 rounded-xl border border-line bg-surface p-1 elev-1 focus-within:border-primary/50">
                 <Input
@@ -246,7 +324,14 @@ export default function CopilotPage() {
                   aria-label="Type your observation"
                   className="h-8 border-0 bg-transparent px-2 text-[13px] focus-visible:outline-none"
                 />
-                <Button variant="primary" size="sm" onClick={sendTyped} disabled={!text.trim()} aria-label="Send" className="h-8 shrink-0 px-2.5">
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={sendTyped}
+                  disabled={!text.trim()}
+                  aria-label="Send"
+                  className="h-8 shrink-0 px-2.5"
+                >
                   <Send size={12} />
                 </Button>
               </div>
@@ -258,7 +343,8 @@ export default function CopilotPage() {
                     checked={agent.handsFree}
                     onChange={(e) => agent.setHandsFree(e.target.checked)}
                   />
-                  <Headphones size={12} /> {hi ? "हैंड्स-फ़्री बातचीत" : "Hands-free conversation"}
+                  <Headphones size={12} />{" "}
+                  {hi ? "हैंड्स-फ़्री बातचीत" : "Hands-free conversation"}
                 </label>
                 <select
                   value={lang}
@@ -276,7 +362,10 @@ export default function CopilotPage() {
                   ))}
                 </select>
                 {agent.state !== "ready" ? (
-                  <button onClick={agent.halt} className="inline-flex items-center gap-1 text-muted hover:text-critical">
+                  <button
+                    onClick={agent.halt}
+                    className="inline-flex items-center gap-1 text-muted hover:text-critical"
+                  >
                     <Square size={10} /> {hi ? "रोकें" : "Stop"}
                   </button>
                 ) : null}
@@ -284,21 +373,44 @@ export default function CopilotPage() {
             </div>
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] text-faint">
-            <span className={cn(agent.state === "interrupted" && "text-critical", agent.state === "unclear" && "text-warning")}>
-              {agent.status || (hi ? "हिंदी, अंग्रेज़ी, हिंग्लिश या अपनी भाषा में बोलिए।" : "Speak in Hindi, English, Hinglish or your own language.")}
+            <span
+              className={cn(
+                agent.state === "interrupted" && "text-critical",
+                agent.state === "unclear" && "text-warning",
+              )}
+            >
+              {agent.status ||
+                (hi
+                  ? "हिंदी, अंग्रेज़ी, हिंग्लिश या अपनी भाषा में बोलिए।"
+                  : "Speak in Hindi, English, Hinglish or your own language.")}
             </span>
-            {agent.metrics.sttMs || agent.metrics.understandMs || agent.metrics.ttsMs ? (
-              <span className="ml-auto font-mono tnum" title={agent.metrics.engine}>
-                STT {secs(agent.metrics.sttMs)} · AI {secs(agent.metrics.understandMs)} · voice {secs(agent.metrics.ttsMs)}
+            {agent.metrics.sttMs ||
+            agent.metrics.understandMs ||
+            agent.metrics.ttsMs ? (
+              <span
+                className="ml-auto font-mono tnum"
+                title={agent.metrics.engine}
+              >
+                STT {secs(agent.metrics.sttMs)} · AI{" "}
+                {secs(agent.metrics.understandMs)} · voice{" "}
+                {secs(agent.metrics.ttsMs)}
               </span>
             ) : null}
-            {stepOutcomes.length ? <span className="shrink-0 text-critical">{stepOutcomes.length} open in this step</span> : null}
+            {stepOutcomes.length ? (
+              <span className="shrink-0 text-critical">
+                {stepOutcomes.length} open in this step
+              </span>
+            ) : null}
           </div>
         </div>
       </Card>
 
       <details key={"intel-" + step.id}>
-        <summary>{hi ? "रीडिंग जाँचें और समस्याएँ सुलझाएँ" : "Check readings and resolve issues"}</summary>
+        <summary>
+          {hi
+            ? "रीडिंग जाँचें और समस्याएँ सुलझाएँ"
+            : "Check readings and resolve issues"}
+        </summary>
         <IntelPanel
           task={task}
           lang={lang}
@@ -312,11 +424,17 @@ export default function CopilotPage() {
           }}
           onReject={(id) => {
             rejectField(task.id, id);
-            notify("Value cleared — the copilot will ask again, it will not guess", "warn");
+            notify(
+              "Value cleared — the copilot will ask again, it will not guess",
+              "warn",
+            );
           }}
           onResolve={(cid, eid) => {
             resolveConflict(task.id, cid, eid);
-            notify("Contradiction resolved — both sources kept in the audit trail", "ok");
+            notify(
+              "Contradiction resolved — both sources kept in the audit trail",
+              "ok",
+            );
           }}
         />
       </details>
@@ -331,7 +449,11 @@ export default function CopilotPage() {
           >
             <div className="flex items-center gap-2">
               <EvidencePeek task={task} evidenceId={highlight} />
-              <button onClick={() => setHighlight(null)} className="ml-auto text-faint hover:text-fg" aria-label="Close">
+              <button
+                onClick={() => setHighlight(null)}
+                className="ml-auto text-faint hover:text-fg"
+                aria-label="Close"
+              >
                 <X size={13} />
               </button>
             </div>
@@ -347,7 +469,10 @@ export default function CopilotPage() {
         onCapture={(ev: Evidence) => {
           addEvidence(task.id, ev);
           if (ev.quality !== "good") {
-            notify(`${ev.id} attached but unusable (${ev.quality}). Please retake.`, "warn");
+            notify(
+              `${ev.id} attached but unusable (${ev.quality}). Please retake.`,
+              "warn",
+            );
           } else {
             notify(`${ev.id} attached`, "ok");
           }
@@ -355,23 +480,57 @@ export default function CopilotPage() {
       />
 
       <div className="advance-step">
-        {!ready && <small>{hi ? "आगे बढ़ने के लिए ○ वाले काम पूरे करें।" : "Finish the items marked ○ to continue."}</small>}
-        <button className="worker-button" disabled={!ready || busy} onClick={() => advanceRef.current()}>
-          {last ? (hi ? "आगे: रिपोर्ट देखें" : "Next: review report") : hi ? "आगे" : "Next"} <ArrowRight size={16} />
+        {!ready && (
+          <small>
+            {hi
+              ? "आगे बढ़ने के लिए ○ वाले काम पूरे करें।"
+              : "Finish the items marked ○ to continue."}
+          </small>
+        )}
+        <button
+          className="worker-button"
+          disabled={!ready || busy}
+          onClick={() => advanceRef.current()}
+        >
+          {last
+            ? hi
+              ? "आगे: रिपोर्ट देखें"
+              : "Next: review report"
+            : hi
+              ? "आगे"
+              : "Next"}{" "}
+          <ArrowRight size={16} />
         </button>
       </div>
     </div>
   );
 }
 
-function EvidencePeek({ task, evidenceId }: { task: { evidence: Evidence[] }; evidenceId: string }) {
-  const ev = task.evidence.find((e) => e.id === evidenceId || e.id.startsWith(evidenceId));
-  if (!ev) return <span className="text-[12px] text-muted">Evidence {evidenceId} not found in this task.</span>;
+function EvidencePeek({
+  task,
+  evidenceId,
+}: {
+  task: { evidence: Evidence[] };
+  evidenceId: string;
+}) {
+  const ev = task.evidence.find(
+    (e) => e.id === evidenceId || e.id.startsWith(evidenceId),
+  );
+  if (!ev)
+    return (
+      <span className="text-[12px] text-muted">
+        Evidence {evidenceId} not found in this task.
+      </span>
+    );
   return (
     <>
       {ev.dataUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={ev.dataUrl} alt={ev.label} className="h-11 w-14 rounded-md border border-line object-cover" />
+        <img
+          src={ev.dataUrl}
+          alt={ev.label}
+          className="h-11 w-14 rounded-md border border-line object-cover"
+        />
       ) : (
         <div className="grid h-11 w-14 place-items-center rounded-md border border-line bg-bg text-faint">
           <MessageSquare size={14} />
@@ -384,9 +543,16 @@ function EvidencePeek({ task, evidenceId }: { task: { evidence: Evidence[] }; ev
         <div className="truncate text-[10.5px] text-faint">
           {ev.type} · quality {ev.quality} · {ev.service}
         </div>
-        {ev.transcript ? <div className="mt-0.5 line-clamp-2 text-[10.5px] italic text-muted">“{ev.transcript}”</div> : null}
+        {ev.transcript ? (
+          <div className="mt-0.5 line-clamp-2 text-[10.5px] italic text-muted">
+            “{ev.transcript}”
+          </div>
+        ) : null}
       </div>
-      <Link href="/app/evidence" className="shrink-0 text-[10.5px] font-medium text-primary hover:underline">
+      <Link
+        href="/app/evidence"
+        className="shrink-0 text-[10.5px] font-medium text-primary hover:underline"
+      >
         open <ArrowRight size={9} className="inline" />
       </Link>
     </>

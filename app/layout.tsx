@@ -7,10 +7,12 @@ import "./worker.css";
 import "./reference.css";
 import "./product.css";
 import "./screens.css";
+import "./desk.css";
+import "./brand.css";
 import { Providers } from "@/components/Providers";
 
 export const metadata: Metadata = {
-  title: "Karya AI",
+  title: "Kaarya AI",
   description:
     "Multilingual voice & vision copilot that guides frontline workers through a prescribed task, captures evidence, validates observations and produces a review-ready dossier. AI assists; qualified humans decide.",
 };
@@ -19,8 +21,8 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f7f8fc" },
-    { media: "(prefers-color-scheme: dark)", color: "#070b16" },
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#1a1a20" },
   ],
 };
 

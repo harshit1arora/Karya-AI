@@ -2,13 +2,14 @@
   "name": "kaarya-ai",
   "version": "1.0.0",
   "private": true,
-  "description": "KAARYA AI \u2014 multilingual voice & vision frontline worker copilot (EY Techathon 7.0, Challenge II)",
+  "description": "Karya AI - multilingual voice and vision copilot for field workers",
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "next build --webpack",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "eval:voice": "node scripts/voice-eval.mjs"
+    "eval:voice": "node scripts/voice-eval.mjs",
+    "test": "tsx --test tests/*.test.ts"
   },
   "dependencies": {
     "@fontsource-variable/inter-tight": "^5.3.1",
@@ -16,27 +17,32 @@
     "@fontsource/instrument-serif": "^5.3.1",
     "@vercel/blob": "^2.9.0",
     "clsx": "2.1.1",
-    "framer-motion": "11.11.9",
+    "framer-motion": "^12.43.0",
     "google-auth-library": "^11.4.0",
-    "lucide-react": "0.451.0",
-    "next": "^14.2.35",
-    "react": "18.3.1",
-    "react-dom": "18.3.1",
-    "recharts": "2.13.0",
+    "lucide-react": "0.562.0",
+    "next": "16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "recharts": "^3.0.0",
     "tailwind-merge": "2.5.4",
-    "zod": "3.23.8",
-    "zustand": "4.5.5"
+    "zod": "^4.6.7",
+    "zustand": "4.5.5",
+    "react-is": "^19.3.1"
   },
   "devDependencies": {
     "@types/node": "20.16.11",
-    "@types/react": "18.3.11",
-    "@types/react-dom": "18.3.1",
+    "@types/react": "19",
+    "@types/react-dom": "19",
     "autoprefixer": "10.4.20",
-    "postcss": "8.4.47",
+    "postcss": "8.5.35",
     "tailwindcss": "3.4.13",
-    "typescript": "5.6.3"
+    "tsx": "4",
+    "typescript": "5.6.3",
+    "prettier": "^3.5.0"
   },
-  "engines": {
-    "node": "22.x"
+  "overrides": {
+    "postcss": "8.5.35",
+    "zod": "$zod",
+    "use-sync-external-store": "^1.6.0"
   }
 }

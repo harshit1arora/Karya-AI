@@ -1,0 +1,109 @@
+.photoProof {
+  margin: 10px 0;
+  clear: both;
+}
+.photoProof .proofFrame,
+.studio .photoProof button.proofFrame {
+  display: block;
+  position: relative;
+  float: none;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  border-radius: 10px;
+  background: #202027;
+}
+.studio .photoProof button.proofFrame {
+  cursor: crosshair;
+}
+body .photoProof .proofFrame img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border-radius: 0;
+}
+.photoRect {
+  position: absolute;
+  outline: 2px solid #ffe600;
+  box-shadow: 0 0 0 3px #292933;
+  background: #ffe60020;
+  pointer-events: none;
+}
+.photoProof b {
+  font: 700 12px/19px system-ui;
+  background: #ffe600;
+  color: #202027;
+  display: inline-block;
+  border-radius: 5px;
+  min-width: 19px;
+  text-align: center;
+}
+.photoRect b {
+  position: absolute;
+  top: -2px;
+  left: -2px;
+  transform: translate(-48%, -83%);
+  border: 1px solid #202027;
+}
+.proofKey {
+  display: flex;
+  gap: 8px;
+  margin-top: 9px;
+  align-items: center;
+  font-size: 14px;
+  text-transform: capitalize;
+}
+.studio .lesson.photoLesson {
+  font-size: 14px;
+  line-height: 1.4;
+}
+.studio .photoLesson h3 {
+  font-size: 17px;
+  margin: 4px 0 8px;
+}
+.studio .photoLesson .primary {
+  min-height: 42px;
+  font-size: 14px;
+  width: 100%;
+  padding: 6px;
+  margin-top: 8px;
+}
+.studio .photoLesson .photoWarn {
+  padding-left: 10px;
+  border-left: 3px solid #ffe600;
+  font-weight: 600;
+}
+.studio .pending .photoThumb {
+  padding: 0;
+}
+@media (max-width: 620px) {
+  body .studio .visualStage .photoLesson {
+    width: 58%;
+  }
+}
+
+body .photoProof button.toggleMarks {
+  float:none;
+  margin:3px 0 0;
+  padding:0 4px;
+  color:inherit;
+  background:transparent;
+  border:0;
+  font-size:13px;
+  text-decoration:underline;
+  min-height:36px;
+  cursor:pointer;
+}
+body .studio .visualStage .photoLesson {padding:12px 14px;scroll-padding-bottom:58px}
+body .studio .photoLesson button.primary {position:sticky;bottom:0;border-radius:12px;box-shadow:0 0 0 4px var(--fog)}
+body .studio .photoLesson .proofKey {font-size:13px;margin-top:4px}
+body .studio .photoLesson h3 {margin:9px 0 4px}
+@media(max-height:520px){body .studio .photoLesson button.primary {position:relative}}

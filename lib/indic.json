@@ -1,0 +1,132 @@
+{
+ "hello": [
+  "नमस्ते डॉक्टर। क्या परेशानी है?",
+  "Namaste doctor. Kya pareshaani hai?",
+  "Hi doctor. Kya problem hai?"
+ ],
+ "brief": [
+  "क्या परेशानी है?",
+  "Kya pareshaani hai?",
+  "Kya problem hai?"
+ ],
+ "time": [
+  "ये कब शुरू हुआ? क्या बदला?",
+  "Yeh kub shuru hua? Kya budla?",
+  "Kab start hua? Kya change aaya?"
+ ],
+ "timeBrief": [
+  "कब से है?",
+  "Kub say hai?",
+  "Kab se hai?"
+ ],
+ "observe": [
+  "आपने क्या देखा? फोटो भी भेजें।",
+  "Aap nay kya daykha? Photo bhee bhayjain.",
+  "Kya notice kiya? Photo bhi share karein."
+ ],
+ "observeBrief": [
+  "क्या देखा?",
+  "Kya daykha?",
+  "Kya notice kiya?"
+ ],
+ "ask": [
+  "डॉक्टर से क्या पूछना है?",
+  "Doctor say kya poochna hai?",
+  "Reviewer se kya poochna hai?"
+ ],
+ "review": [
+  "भेजने से पहले नोट्स देख लें।",
+  "Bhayjnay say pehlay notes daykh lain.",
+  "Send karne se pehle notes check karein."
+ ],
+ "conflict": [
+  "समय अलग हैं। फिर से जाँचें।",
+  "Sumay alug hain. Phir say jaanchain.",
+  "Timing match nahi hui. Timeline check karein."
+ ],
+ "unclear": [
+  "साफ़ सुनाई नहीं दिया। फिर बोलिए।",
+  "Saaf sunaai nahee diya. Phir boliye.",
+  "Clear nahi suna. Please repeat."
+ ],
+ "uncertain": [
+  "मुझे नहीं पता। नोट्स पर लौटें?",
+  "Mujhay nahee pataa. Notes pur lautain?",
+  "I'm not sure. Notes pe wapas chalein?"
+ ],
+ "boundary": [
+  "इलाज का फैसला डॉक्टर करेंगे।",
+  "Ilaaj ka faisla doctor karain gay.",
+  "Treatment ka decision doctor lenge."
+ ],
+ "refuse": [
+  "इसमें मदद नहीं हो सकती।",
+  "Is may mudud nahee ho saktee.",
+  "Sorry, ismein help nahi ho sakti."
+ ],
+ "privacy": [
+  "नाम और निजी जानकारी हटा दें।",
+  "Naam aur nijee jaankaaree hataa dain.",
+  "Naam aur personal details remove karein."
+ ],
+ "guide": [
+  "पहले परेशानी बताइए। फिर समय और जो देखा वो बताइए।",
+  "Pehlay pareshaani bataiye. Phir sumay aur jo daykha woh bataiye.",
+  "Pehle problem batayein. Phir timing aur observations."
+ ],
+ "photo": [
+  "अच्छी रोशनी में पूरी फोटो लें। नाम छिपाएँ।",
+  "Achhee roshnee may pooree photo lain. Naam chhupaayain.",
+  "Good lighting mein full photo lein. Naam hide karein."
+ ],
+ "attached": [
+  "फोटो मिल गई। क्या लिखना है?",
+  "Photo mill gayee. Kya likhna hai?",
+  "Photo mil gayi. Kya note karna hai?"
+ ],
+ "retake": [
+  "फोटो साफ़ नहीं है। फिर से लें।",
+  "Photo saaf nahee hai. Phir say lain.",
+  "Photo clear nahi hai. Please retake."
+ ],
+ "confirm": [
+  "सही है तो कन्फर्म बोलिए। बदलने के लिए दोबारा बोलिए।",
+  "Sahee hai toh confirm boliye. Budalnay kay liye dobaara boliye.",
+  "Sahi hai toh confirm boliye. Nahi toh retry boliye."
+ ],
+ "notes": [
+  "ये रहे आपके नोट्स।",
+  "Yeh rahay aapkay notes.",
+  "Here are your case notes."
+ ],
+ "sent": [
+  "रिपोर्ट भेज दी गई।",
+  "Report bhayj dee gayee.",
+  "Report send ho gayi."
+ ],
+ "ready": [
+  "रिपोर्ट तैयार है।",
+  "Report taiyaar hai.",
+  "Report ready hai."
+ ],
+ "missing": [
+  "कुछ जानकारी बाकी है।",
+  "Kuch jaankaaree baakee hai.",
+  "Kuch details missing hain."
+ ],
+ "repeat": [
+  "नोट्स में बदलाव करें।",
+  "Notes may badlaav karain.",
+  "Notes mein edit select karein."
+ ],
+ "hold": [
+  "फोटो से फैसला नहीं हो सकता।",
+  "Photo say faisla nahee ho sukta.",
+  "Photo se decision nahi le sakte."
+ ],
+ "who": [
+  "मेरा काम नोट्स बनाने में मदद करना है।",
+  "Mayra kaam notes banaanay may mudud karna hai.",
+  "Main aapka case assistant hoon."
+ ]
+}

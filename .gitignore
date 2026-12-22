@@ -9,4 +9,7 @@ next-env.d.ts
 
 .vercel
 .env*
-tsconfig.tsbuildinfo
+
+*.tsbuildinfo
+!.env.example
+__pycache__/

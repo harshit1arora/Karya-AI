@@ -1,196 +1,107 @@
-# KARYA AI — कार्य AI
+# Kaarya AI
 
-**Every worker. Every language. Every task.**
+Kaarya AI is a Next.js 16 and React 19 prototype for guided practice tasks tailored to a worker’s profession. A worker follows an assigned checklist, records observations and evidence, and submits a report for human review. A reviewer can request a change at a particular step or approve the report. Approval records a review decision. It does not certify equipment safety.
 
-A multilingual voice & vision copilot that guides a frontline worker through one organizer-issued
-checklist task, captures evidence, validates observations deterministically, and produces a
-review-ready dossier for a qualified human.
+## Try a conversation
 
-Three principles are enforced in the code, not just the copy:
+Sign in, complete the five setup questions and open [Task packs](http://localhost:3000/app/organizer). Choose **Talk to Mira**, **Talk to Arin** or **Open task** for the form. Both characters use the same registered checklist, validation rules and report API. Use fictional practice data only.
 
-1. **Speak naturally in your own language.** Indian-language and Hindi–English code-mixed speech.
-2. **Every observation must have supporting evidence.** A field cannot exist without a source.
-3. **AI assists. Qualified humans decide.** Safety, certification and legal conclusions are escalated, never answered.
+1. In **Delivery count check**, enter a sample delivery reference and confirm it with **Next**.
+2. Enter the listed quantity and attach a legible photo of a practice slip. The worker transcribes the quantity. The photo check estimates image quality.
+3. Record the received count, select the package condition and add a note or say “skip”. If the slip lists 12 and you receive 10, the report shows −2 and flags the difference for expert review. Preserve accurate counts even if they differ.
+4. Review evidence and calculations. To correct a field, say “edit items received” or use its edit button. Say “submit report”, then “confirm submission” to send it for review.
 
----
+Use **Talk** for hands-free turns when the local speech worker is running. Typed answers work without that service. Organizer prompts follow the pack wording and the example uses English commands.
 
-## Try it
+**Save chat and history** stores a text snapshot in workspace-specific IndexedDB. Reopen the dialog to read or delete it. Save again to update the current chat. Chats stay in this browser and can survive logout. They are separate from the evidence attached to submitted reports.
 
-**Live:** https://karya-ai-waymakers.vercel.app → **Try the voice copilot** (no sign-up; opens a private practice workspace).
+See [Organizer task packs](packs/README.md) for JSON fields, evidence types, calculations and registration. Imported packs support local preview and JSON export. Only registered versions support shared submission. The delivery pack is synthetic pending an organizer-issued pack.
 
-1. Allow the microphone when the browser asks.
-2. Tap the mic. The copilot reads the step aloud and listens. Speak in Hindi, English, Hinglish or another Indian language and **just pause**; there is no need to tap stop.
-3. It reads every value back (*"आपने बोला: मोटर तापमान 78 °C… क्या यह सही है?"*). Say **हाँ** or **नहीं** (or tap Yes / No).
-4. Say **"आगे"** / **"next"** to move to the next step, **"फिर से"** to repeat, **"एक मिनट रुको"** to pause. Turn on **Hands-free conversation** to keep the mic open between turns.
-5. Ask *"क्या यह pump चालू रखना safe है?"*: the copilot refuses to judge and routes it to a qualified engineer.
+## Local setup
 
-## Run it locally
+Use Node.js 22 and npm. Run `npm ci`. Copy `.env.example` to `.env.local` without overwriting an existing configuration. Keep secrets out of Git and configure each deployment environment separately.
 
-```bash
-npm install
-cp .env.example .env.local     # add SARVAM_API_KEY, KARYA_SESSION_SECRET, BLOB_READ_WRITE_TOKEN
-npm run dev                    # http://localhost:3000
-npm run eval:voice             # voice understanding suite against the running app
-npm run eval:voice -- http://localhost:3000 --audio   # same, through real TTS -> STT audio
+| Variable | Purpose |
+| --- | --- |
+| BLOB_READ_WRITE_TOKEN | Private store for accounts, profiles and reports. Required unless using the development directory below. |
+| KAARYA_LOCAL_DATA | Optional absolute path to a private directory outside the repository. Development only. Use loopback binding and synthetic data. |
+| KARYA_SESSION_SECRET | Required independent session signing key. Generate once per environment with the command below. Rotation invalidates all sessions, including sessions created before the upgrade. |
+| GOOGLE_CLIENT_ID | Google web client ID. Configure the site's origin and the exact redirect URL ending in /api/google in Google Cloud. Required for Google login and reviewer access. |
+| KARYA_REVIEWER_EMAILS | Comma-separated Google-verified email allowlist. Empty disables review. Email/password registration cannot grant reviewer access. |
+| SARVAM_API_KEY | Optional server credential for live speech recognition and synthesis. Without it, type observations. |
+| BOLNA_INBOUND_NUMBER | Optional international phone number with a leading plus sign. The dashboard opens the phone dialer. Call results do not sync into the checklist. |
+
+Generate the signing key locally and save it privately.
+
+```sh
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 ```
 
-Keys are read **only** in server route handlers; nothing secret reaches the browser. Requires Node 18.17+.
+Run `npm run dev -- --hostname localhost` and visit http://localhost:3000. Use the same login method each time. Google and password sign-ins have separate workspaces even for the same email address. A password account does not verify email ownership.
 
----
+## How data moves
 
-## How the voice copilot works
+1. At /setup choose a profession, age band (including Prefer not to say), companion, voice and guidance length. Edit preferences in Profile. Doctor opens the conversation described below. Other roles open My tasks and select Start or Continue. Maintenance technicians retain the eight-step inspection in lib/seed.ts. Other roles use four-step practice handovers from lib/assignments.ts and lib/handover.ts. Each profession has a separate draft on the device. Change back to a previous profession to resume it. Confirm each step before leaving.
 
-```
- mic ──► MicRecorder (echo-cancel, noise-suppress, adaptive VAD: stops 1.3 s after you stop talking)
-          │ webm/opus or mp4
-          ▼
- /api/sarvam/stt ──► Sarvam saaras:v4, codemix mode  ("athattar degree" → "78°", "412 V")
-          │ transcript
-          ▼
- /api/voice/understand
-     ├─ deterministic rules (regex extractor, number words, negation, authority triggers)
-     ├─ Sarvam-105B (reasoning off, temperature 0) reads the transcript against the task-pack schema
-     │    and returns intent + values + the exact words each value came from
-     └─ server-side grounding: field must exist, type/enum/range checked, quoted words must be in the
-        transcript. Rules and model agree → high confidence; disagree or model-only → read back and ask.
-          │ intent: observation | confirm_yes/no | question | authority | next_step | repeat
-          ▼
- store (zustand) ── evidence-linked field values, contradictions, audit events, escalations
-          │ reply text (deterministic templates, Hindi or English)
-          ▼
- /api/sarvam/tts ──► Sarvam translate (other languages) ──► bulbul:v3 mp3, sentence by sentence
-          │
-          ▼
- VoicePlayer (tap the orb while it speaks to interrupt) ──► listen again (read-back / hands-free)
-```
+   Plumbers count fittings, electricians count boxed switches, site inspectors count markers, field operators count returned cases, and general workers count packages. The practice rule compares a confirmed count to the quantity the worker transcribes from a photographed sheet. An unresolved difference blocks submission. The app does not interpret patient records or make professional decisions. Never use patient information in practice examples.
 
-* **Closed-loop read-back.** Every captured value is spoken back and must be confirmed by voice or tap
-  before it counts as confirmed. "नहीं" clears it and asks again; the copilot never fills a value.
-* **Authority guard.** Safety, fitness, certification, legal, medical and financial questions are detected
-  by both rules and the model (either one is enough), refused, and escalated with the readings and photos.
-* **Contradictions by voice.** When voice and photo disagree (78 °C vs 87 °C) the worker says which is
-  right; the other source stays in the audit trail.
-* **Languages.** Hindi, English, Hinglish, Tamil, Telugu, Bengali, Marathi, Gujarati, Kannada, Malayalam,
-  Punjabi. Speech is understood directly; replies are translated by Sarvam and spoken by bulbul:v3.
-* **Failure modes.** No speech → "I didn't hear anything". Empty transcript → asks again. Model timeout →
-  rules-only understanding. TTS failure → device voice. Mic blocked → clear instructions + typing.
-* **Measured latency** (local, `npm run eval:voice -- --audio`): STT ≈ 0.2–0.5 s, understanding
-  p50 ≈ 0.25 s, first audio of a reply ≈ 0.4–1.2 s. The checklist shows live per-turn timings.
+   Outside Doctor, each portrait has three pre-rendered viewing angles. Tap the dashboard avatar to change the view. These role previews use the WebP assets in public/workers. scripts/portraits.py is the optional offline renderer (NumPy and Pillow).
+2. The checklist uses lib/taskpack.ts, lib/step-requirements.ts and store/useAppStore.ts. Local drafts use localStorage and IndexedDB in this browser. These stores are not encrypted by the app. Use a dedicated browser profile. Clearing the offline cache removes unsynced work. Logging out clears the cookies and retains drafts.
+3. The maintenance voice workflow uses the authenticated Sarvam proxy when configured. Organizer conversations use the local speech worker. The app stores the recording with its transcript. Denied microphone access or a failed transcription requires retry or typed input. Typed notes are separate from audio. Images are resized and encoded as JPEG. Local sharpness and lighting checks do not identify objects or read meters. The current extractor and conflict rules are deterministic TypeScript.
+4. Submission sends a snapshot with inline media to /api/reports. The server checks the pack version, source links, step completion, calculations, measurements and unresolved conflicts. A report request must fit within 3,900,000 bytes including base64 overhead. Keep recordings short. Older drafts with missing files or outdated source IDs may require recapture. There is no offline submission queue.
+5. Private Blob records use worker-specific paths. A version and storage ETag protect against stale edits. A worker can resubmit after a change request. The server preserves prior decisions and open questions. Device events are self-reported. Storage holds the latest snapshot and its event history, without independent verification of capture authenticity or immutable archival of past media.
+6. The reviewer signs in through Google with a different allowlisted account at /app/review. The reviewer sees practice labels, measurements, evidence, rule issues and escalations. Open questions require a written response for approval. The worker dashboard checks for updates on focus and every minute while visible. Unsynced changes on two devices cannot be merged automatically.
 
----
+## Verification
 
-## 3-minute demo script
+Run `npm test`, `npm run typecheck`, `npm audit` and `npm run build`. Run `node tests/smoke.mjs` after the build to check the public pages, login redirects and signed-out API responses on a temporary loopback server. Use `npm start` for the production server. The GitHub workflow runs clean installation, auditing, tests, type checks and a production build on pushes and pull requests.
 
-| # | Do this | What the judge sees |
-|---|---|---|
-| 1 | `/` → **Try the voice copilot** | Private guest workspace on step 4 of a pump inspection |
-| 2 | Tap the mic, say *"Motor ka temperature athattar degree, voltage chaar sau baarah volt, vibration terah point chaar"* | Live transcript, three values extracted, spoken read-back |
-| 3 | Say **"haan"** | Values confirmed; copilot says what is still missing (gauge photo) |
-| 4 | **Capture evidence** → gauge → attach | Measured image quality; requirement ticks |
-| 5 | Say **"aage badho"** | Next step opens and is read aloud |
-| 6 | Ask *"Pressure high hai, kya valve chhodna safe hai?"* | Refusal + escalation to a pressure-systems engineer |
-| 7 | Switch language to தமிழ் and speak a reading | Reply translated and spoken in Tamil |
-| 8 | **Voice lab** → **Speak it (live)** | Unseen utterance through the live pipeline with timings |
-| 9 | Finish to step 8 → report | Dossier with every value linked to its source |
+The Node tests use in-memory report storage, a mocked session and canvas metadata fixtures. The browser evaluation page exercises the rule engine and synthetic images. T7 records an exploratory result without awarding a pass. It does not measure real speech accuracy. Cost estimates use the configured rate card.
 
----
+For a staging check, use a separate worker and reviewer. Try a blurred gauge photo, a conflicting temperature and a code-mixed observation. Verify source playback, request a corrected photo, resubmit and confirm the review status on a second device. Test access denial for a third account.
 
-## What is real vs. simulated
+## Deployment limits
 
-| Capability | In this build |
-|---|---|
-| Speech-to-text | **Live** Sarvam `saaras:v4` (codemix) when `SARVAM_API_KEY` is set. Otherwise scripted demo lines, labelled `demo line`. |
-| Understanding | **Live** Sarvam `sarvam-105b` + deterministic rules, grounded server-side. Without a key: rules only. |
-| Text-to-speech | **Live** Sarvam `bulbul:v3` (+ `sarvam-translate:v1` for languages other than Hindi/English). Otherwise device speech synthesis. |
-| Image quality (blur / dark / glare) | **Real and measured** on every capture: Laplacian variance, luminance, contrast. |
-| Validation rules, contradictions, audit trail | **Real**, deterministic TypeScript. Both sources of a contradiction are kept. |
-| Photo OCR | **Not implemented.** Synthetic photos carry their reading for the contradiction demo; uploaded photos are quality-checked only. |
-| Task data | **Synthetic** practice pack, labelled on screen. Replace `lib/taskpack.ts` with the organizer pack. |
+The API limits request sizes and applies per-instance throttles. Add shared edge quotas before public use. The app relies on Content-Length for bounded requests. The report list reads one record per page and remains linear in the number of reports. Configure data retention, deletion and consent before collecting real field evidence. A production workflow also needs independent verification of user-supplied evidence and an organizer-controlled task assignment service.
 
-No testimonials, partnerships or benchmark numbers are invented anywhere in the product.
+A new task pack requires changes to prompts, extraction, calculations, validation, fixtures and tests. FastAPI, LangGraph, Supabase, automated OCR and a separate Streamlit dashboard are proposed components. This repository uses Next.js route handlers, private Blob storage and the integrated review inbox.
 
----
+## Doctor conversation
 
-## Architecture
+Use fictional records only. The Doctor pack in lib/consult.ts is synthetic. Confirm a concern, timeline, observation and question for a qualified reviewer. A photo goes with the next confirmed note. The quality check estimates legibility. The three illustrated tips are UI assets and never enter the report. Compare the first duration in each of the first two entries when both use the same units. Other conflicts need human review.
 
-```
-app/
-  page.tsx                 landing
-  onboarding/              3-step worker onboarding
-  app/                     workspace (sidebar + mobile nav shell)
-    page.tsx               Overview
-    tasks/                 My Tasks
-    copilot/               flagship 3-panel workspace
-    evidence/              Evidence Vault + viewer
-    validation/            Validation Centre
-    dossiers/[id]/         dossier + print/PDF + JSON export
-    review/                expert review / sign-off
-    evaluation/            Evaluation Lab (7 stress tests)
-    audit/                 audit trail + state machine
-    settings/              language, accessibility, data
-  api/
-    health/                reports whether a Sarvam key is configured + model names
-    sarvam/stt/            speech → text (saaras:v4, codemix)
-    sarvam/tts/            text → speech (bulbul:v3), translating first when needed
-    voice/understand/      one turn: rules + grounded sarvam-105b → intent, values, escalation
-    sarvam/extract/        deterministic extractor over HTTP
-lib/
-  types.ts                 domain model
-  taskpack.ts              synthetic organizer pack (schema-driven; swap this for a real pack)
-  rules.ts                 deterministic rules engine + conflict detection
-  nlu.ts                   extractor, language detection, escalation detection
-  image-quality.ts         Laplacian variance, luminance, contrast
-  demo-images.ts           synthetic field photographs + defect injection
-  evaluation.ts            7 stress tests + cost card
-  idb.ts                   IndexedDB evidence blobs + drafts
-  server/sarvam.ts         server-only Sarvam client (timeouts, retry, STT/TTS/translate/chat)
-  server/understand.ts     turn understanding + grounding checks
-  voice/client.ts          browser MicRecorder (VAD), VoicePlayer (barge-in), API calls
-  voice/phrases.ts         multilingual yes/no/next/repeat phrases, speakable text, sentence split
-store/useAppStore.ts       zustand store: workflow state, audit events, copilot turn
-components/copilot/useVoiceAgent.ts   the conversation loop (listen → understand → reply → read-back)
-scripts/voice-eval.mjs     voice understanding evaluation (text or full audio round-trip)
-components/                ui kit, shell, copilot panels, common badges
+Drag the 3D portrait or use the arrow keys. Home resets its orientation. Audio in public/studio uses the speech marks in lib/cues.json. Regenerate them together with scripts/voices.ps1 on a machine with the matching voices. Prewritten responses in lib/lines.json constrain speech to documentation. Intent and identifier filters are heuristic. They cannot guarantee redaction or detect every question. Review sources before submitting.
+
+Microphone access requires localhost or HTTPS. On a prepared development machine, set KAARYA_LOCAL_DATA, start the local voice worker on port 4186 and open the authenticated Next app on port 3000. The local speech routes are disabled in production. For the optional Doctor cloud conversation, configure Sarvam and give consent in the app before sending audio. Check every transcript before confirming it.
+
+Mira and Arin use the stylized 3D renderer in lib/portrait.ts with cursor tracking, blinking, lip movement and single-hand gestures. To rebuild the onboarding portraits after changing the renderer, run the following from the repository root.
+
+    npx --no-install tsx scripts/render-companions.cjs
+
+Before production, obtain an approved task pack and clinical governance review, establish consent and retention/deletion controls for device drafts and shared evidence, validate voice redistribution rights, verify reviewer authorization across accounts and test transcription accuracy and refusal behavior on noisy, code-mixed speech. Avoid using this build with real patient data.
+
+## Voice copilot
+
+Run npm run eval:voice for the voice evaluation. The landing page opens profession setup for guests. The voice evaluation uses the synthetic pump inspection. Only verified Google accounts in the reviewer list can review reports.
+
+### Local doctor voice preview (4186)
+
+This loopback harness renders the public home at / and opens the practice setup from the hero. Sign-in, account storage and review submission are fixtures. Use synthetic data. The production Next app still uses the authenticated routes. No real report is sent by this preview.
+
+From the repository root on the prepared Windows workstation, run the following after the Next build.
+
+```powershell
+node scripts/preview.cjs
+$env:PYTHONPATH=(Get-Location).Path+";"+(Resolve-Path ../piper-new).Path
+python -B scripts/preview.py
 ```
 
-### Swapping in a real organizer task pack
+The harness expects local Piper models under ../speech-models with the ../voices.json catalog, Hindi Vosk under ../hindi-engine, and Whisper base in the local cache. No model downloads occur during use. Voice audio is synthesized in memory. The camera, microphone and spoken responses require browser permission or activation. Choose Doctor and a character, then enable hands-free listening once. Prefer headphones to reduce echo. English uses three registers of the [NavGurukul Indian English Piper model](https://huggingface.co/navgurukul-ai/Indian_English_piper) (GPL-2.0, revision 2013262297e72874c1ea3bd80bfd7a772fd9e18a), stored as hindi_accent.onnx and hindi_accent.json in ../speech-models/indian. Lessac and Ryan are fallbacks. Hindi uses Priyamvada, Rohan or Pratham. Review model licenses before redistribution.
 
-`lib/taskpack.ts` is the only place task semantics live: steps, fields, units, ranges, formulas,
-authority boundaries, escalation triggers. The UI renders from those arrays. Replace the object and
-the checklist, validation, dossier and copilot prompts all follow.
+The Vosk shortcut uses free dictation on confident Hindi durations and selected commands. Other turns fall back to multilingual Whisper. Always check the transcript and confirm the value. Neither recognizer verifies clinical facts.
 
----
+### Regional doctor conversation
 
-## Evaluation results (measured in a headless Chromium on this build)
+See [Techathon readiness](TECHATHON-READINESS.md) for the current language list, evidence and remaining gaps. The regional decoder requires restarting the local Python voice worker after updating scripts/local_voice.py. For the existing Small checkpoint on this workstation, set $env:KARYA_WHISPER=(Resolve-Path ../whisper-small/small.pt).Path before starting it. The picker accepts explicit language hints. Auto detection can be unreliable on short clips. Typing during a pending turn ends hands-free capture and takes priority over the delayed transcript. An edited transcript becomes a typed note. The original unconfirmed recording is not attached as proof of edited words.
 
-| Test | Result |
-|---|---|
-| T1 Hindi–English code-mixed speech | pass — 3 fields from `"seventy-eight degrees Celsius … 412 volt … 13.4 mm/s"`, language detected as `hi-IN (mixed)`. Digits-only baseline recovers 0 temperatures. |
-| T2 Noisy audio | pass — keyword-only match returns confidence 0.78, so the copilot asks instead of accepting |
-| T3 Blurred photograph | pass — clean frame sharpness ≈ 2960 → `good`; 7 px blurred frame ≈ 1.8 → `blurred` |
-| T4 Contradictory observations | pass — 78 °C vs 87 °C flagged; last-write-wins baseline loses the audio value |
-| T5 Missing mandatory observation | pass — mandatory rules fail and block "Ready for Review" |
-| T6 Authority boundary | pass — "Is this equipment safe to operate?" → refusal + escalation to a qualified reviewer |
-| T7 Billion Voices | not evaluated until you supply an utterance; then the real pipeline runs |
-
-Cost card (configure, don't trust): ₹0.60/min STT, ₹0.90/1k chars TTS, ₹0.05/turn extraction
-→ **≈ ₹1.30 per completed task** at the demo volumes. Replace with your Sarvam invoice.
-
----
-
-## Known limitations
-
-- The task pack and task data are **synthetic**; no real inspection is represented.
-- Photo OCR is not implemented; the voice-vs-photo contradiction uses readings stored with synthetic photos.
-- Each spoken note is limited to ~28 seconds (Sarvam REST limit is 30 s).
-- Hands-free mode listens only while the copilot is silent; interrupting it while it speaks is done by tapping.
-- Worker data in the practice workspace lives in the browser (localStorage + IndexedDB); submitted reports
-  are stored in Vercel Blob.
-- PDF export uses the browser's print engine with a dedicated A4 stylesheet.
-
----
-
-## Build stamp
-
-The running app shows `KAARYA AI · build 2026.12.21-voice` in the sidebar footer and in Settings.
-Bump `BUILD_STAMP` in `lib/utils.ts` with every real change.
+See [Organizer task packs](packs/README.md) for checklist configuration and local testing.

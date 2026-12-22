@@ -1,3 +1,4 @@
+import {inspect,organizerPack} from "./organizer";
 import { TASK_PACK, getPack, SOFT_TEMP_LIMIT_C, SOFT_VIBRATION_LIMIT } from "./taskpack";
 import type {
   Conflict,
@@ -23,7 +24,7 @@ export const CONTRADICTION_TOLERANCE: Record<string, number> = {
 
 function num(v: FieldValue | undefined): number | null {
   if (!v || v.value === null || v.value === "") return null;
-  const n = typeof v.value === "number" ? v.value : Number(String(v.value).replace(/[^0-9.\-]/g, ""));
+  const n = typeof v.value === "number" ? v.value : (String(v.value).trim()?Number(v.value):NaN);
   return Number.isFinite(n) ? n : null;
 }
 
@@ -83,6 +84,8 @@ export function detectConflicts(task: Task, pack: TaskPack = getPack(task.packId
 }
 
 export function evaluateRules(task: Task, pack: TaskPack = getPack(task.packId)): RuleOutcome[] {
+  const configured=organizerPack(pack.id);
+  if(configured)return inspect(configured,task).outcomes;
   const out: RuleOutcome[] = [];
   const fields = task.fields;
 
@@ -168,7 +171,7 @@ export function evaluateRules(task: Task, pack: TaskPack = getPack(task.packId))
         });
         continue;
       }
-      if (spec.unit && v.unit && spec.unit !== v.unit) {
+      if (spec.unit && spec.unit !== v.unit) {
         out.push({
           ruleId: `R-04/${spec.id}`,
           kind: "unit",

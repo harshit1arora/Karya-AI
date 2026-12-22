@@ -94,7 +94,7 @@ export function CaptureDialog({
       version: 1,
       simulated: pending.source === "simulated",
       synth: pending.source === "simulated" ? { kind, defect, reading } : undefined,
-      notes: kind === "leak" ? "leak-visible" : undefined,
+      notes: pending.source === "simulated" && kind === "leak" ? "leak-visible" : undefined,
     };
     onCapture(ev);
     setPreview(null);

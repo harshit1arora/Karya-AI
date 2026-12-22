@@ -242,7 +242,7 @@ export default function EvaluationPage() {
                     fontSize: 11,
                     color: "var(--fg)",
                   }}
-                  formatter={(v: number) => [`${v} ms`, "latency"]}
+                  formatter={(v) => [`${v} ms`, "latency"]}
                 />
                 <Bar dataKey="latency" radius={[4, 4, 0, 0]} maxBarSize={40}>
                   {chart.map((c, i) => (

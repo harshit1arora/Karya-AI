@@ -28,14 +28,24 @@ export interface ExtractResult {
   latencyMs: number;
 }
 
-export async function sttRequest(file: Blob, languageCode: string, mode: "transcribe" | "codemix" = "codemix"): Promise<SttResult> {
+export async function sttRequest(
+  file: Blob,
+  languageCode: string,
+  mode: "transcribe" | "codemix" = "codemix",
+  signal?: AbortSignal,
+): Promise<SttResult> {
   const t0 = performance.now();
   const fd = new FormData();
-  fd.append("file", file, "note.webm");
+  fd.append("file", file, file.type === "audio/wav" ? "note.wav" : "note.webm");
   fd.append("language_code", languageCode);
   fd.append("mode", mode);
   try {
-    const res = await fetch("/api/sarvam/stt", { method: "POST", body: fd });
+    const res = await fetch("/api/sarvam/stt", {
+      method: "POST",
+      body: fd,
+      signal,
+    });
+    if (!res.ok) throw Error();
     const j = (await res.json()) as Partial<SttResult> & { error?: string };
     return {
       transcript: j.transcript ?? "",
@@ -45,17 +55,29 @@ export async function sttRequest(file: Blob, languageCode: string, mode: "transc
       provider: j.provider ?? "sarvam saaras:v4",
     };
   } catch {
-    return { transcript: "", languageCode, mode: "simulated", latencyMs: Math.round(performance.now() - t0), provider: "unreachable" };
+    return {
+      transcript: "",
+      languageCode,
+      mode: "simulated",
+      latencyMs: Math.round(performance.now() - t0),
+      provider: "unreachable",
+    };
   }
 }
 
-export async function ttsRequest(text: string, languageCode: string): Promise<TtsResult> {
+export async function ttsRequest(
+  text: string,
+  languageCode: string,
+  speaker?: string,
+  signal?: AbortSignal,
+): Promise<TtsResult> {
   const t0 = performance.now();
   try {
     const res = await fetch("/api/sarvam/tts", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text, language_code: languageCode }),
+      body: JSON.stringify({ text, language_code: languageCode, speaker }),
+      signal,
     });
     const j = (await res.json()) as Partial<TtsResult> & { error?: string };
     return {
@@ -66,11 +88,17 @@ export async function ttsRequest(text: string, languageCode: string): Promise<Tt
       provider: j.provider ?? "sarvam bulbul",
     };
   } catch {
-    return { mode: "simulated", latencyMs: Math.round(performance.now() - t0), provider: "unreachable" };
+    return {
+      mode: "simulated",
+      latencyMs: Math.round(performance.now() - t0),
+      provider: "unreachable",
+    };
   }
 }
 
-export async function extractRequest(transcript: string): Promise<ExtractResult> {
+export async function extractRequest(
+  transcript: string,
+): Promise<ExtractResult> {
   const t0 = performance.now();
   try {
     const res = await fetch("/api/sarvam/extract", {
@@ -79,15 +107,23 @@ export async function extractRequest(transcript: string): Promise<ExtractResult>
       body: JSON.stringify({ transcript }),
     });
     const j = (await res.json()) as ExtractResult;
-    return { ...j, latencyMs: j.latencyMs ?? Math.round(performance.now() - t0) };
+    return {
+      ...j,
+      latencyMs: j.latencyMs ?? Math.round(performance.now() - t0),
+    };
   } catch {
-    return { values: [], mode: "deterministic", latencyMs: Math.round(performance.now() - t0) };
+    return {
+      values: [],
+      mode: "deterministic",
+      latencyMs: Math.round(performance.now() - t0),
+    };
   }
 }
 
 /** Browser speech synthesis fallback so the demo still speaks without a key. */
 export function speakLocally(text: string, lang: string): boolean {
-  if (typeof window === "undefined" || !("speechSynthesis" in window)) return false;
+  if (typeof window === "undefined" || !("speechSynthesis" in window))
+    return false;
   try {
     const u = new SpeechSynthesisUtterance(text);
     u.lang = lang;

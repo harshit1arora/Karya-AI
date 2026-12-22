@@ -9,7 +9,11 @@ import { detectConflicts, evaluateRules, ruleSummary } from "@/lib/rules";
 import { extract, detectEscalation, missingFieldsForStep } from "@/lib/nlu";
 import { buildReply, stepFields } from "@/lib/copilot";
 import { buildSeedTasks } from "@/lib/seed";
-import { renderSyntheticPhoto, type Defect, type PhotoKind } from "@/lib/demo-images";
+import {
+  renderSyntheticPhoto,
+  type Defect,
+  type PhotoKind,
+} from "@/lib/demo-images";
 import { putBlob, getBlob } from "@/lib/idb";
 import { ESCALATION_REPLY, STEP_PROMPTS } from "@/lib/i18n";
 import { nowISO, uid } from "@/lib/utils";
@@ -63,32 +67,70 @@ export interface AppState {
   notify: (text: string, tone?: ToastTone) => void;
   clearToast: () => void;
 
-  setField: (taskId: string, fieldId: string, patch: Partial<FieldValue>) => void;
+  setField: (
+    taskId: string,
+    fieldId: string,
+    patch: Partial<FieldValue>,
+  ) => void;
   confirmField: (taskId: string, fieldId: string) => void;
   rejectField: (taskId: string, fieldId: string) => void;
   addEvidence: (taskId: string, ev: Evidence) => void;
   retakeEvidence: (taskId: string, evidenceId: string, defect: Defect) => void;
-  resolveConflict: (taskId: string, conflictId: string, evidenceId: string) => void;
+  resolveConflict: (
+    taskId: string,
+    conflictId: string,
+    evidenceId: string,
+  ) => void;
   submitUtterance: (
     taskId: string,
     text: string,
     opts?: {
+      audio?: string;
       noisy?: boolean;
       simulated?: boolean;
       latencyMs?: number;
       values?: ExtractedValue[];
-      escalation?: { phrase: string; qualification: string; reason: string } | null;
+      escalation?: {
+        phrase: string;
+        qualification: string;
+        reason: string;
+      } | null;
       askConfirm?: boolean;
       engine?: string;
     },
   ) => TurnResult | null;
-  addExchange: (taskId: string, workerText: string | null, copilotText: string, extra?: { kind?: ChatMessage["kind"]; simulated?: boolean; stepId?: string }) => string;
-  patchMessage: (taskId: string, messageId: string, text: string, lang?: string) => void;
+  addExchange: (
+    taskId: string,
+    workerText: string | null,
+    copilotText: string,
+    extra?: {
+      kind?: ChatMessage["kind"];
+      simulated?: boolean;
+      stepId?: string;
+    },
+  ) => string;
+  patchMessage: (
+    taskId: string,
+    messageId: string,
+    text: string,
+    lang?: string,
+  ) => void;
   completeStep: (taskId: string, stepId: string) => void;
   setCurrentStep: (taskId: string, stepId: string) => void;
-  createEscalation: (taskId: string, payload: { request: string; qualification: string; reason: string }) => void;
-  reviewerSignOff: (taskId: string, payload: { conclusion: string; remarks: string; name: string; qualification: string }) => void;
-  reviewerReturn: (taskId: string, note: string, stepId:string) => void;
+  createEscalation: (
+    taskId: string,
+    payload: { request: string; qualification: string; reason: string },
+  ) => void;
+  reviewerSignOff: (
+    taskId: string,
+    payload: {
+      conclusion: string;
+      remarks: string;
+      name: string;
+      qualification: string;
+    },
+  ) => void;
+  reviewerReturn: (taskId: string, note: string, stepId: string) => void;
   setTaskState: (taskId: string, state: WorkflowState) => void;
   resetDemo: () => void;
 }
@@ -154,18 +196,29 @@ function recomputeTask(task: Task): Task {
     }
     if (!ok) {
       fields[spec.id] = {
-        ...(fields[spec.id] ?? { fieldId: spec.id, state: "missing", sourceKind: "calculated", confidence: null }),
+        ...(fields[spec.id] ?? {
+          fieldId: spec.id,
+          state: "missing",
+          sourceKind: "calculated",
+          confidence: null,
+        }),
         value: null,
         state: "missing",
       };
       continue;
     }
     let value: number | null = null;
-    if (spec.id === "remaining_service_hours") value = 2000 - (vals.run_hours ?? 0);
-    if (spec.id === "temperature_margin") value = 90 - (vals.motor_temperature ?? 0);
+    if (spec.id === "remaining_service_hours")
+      value = 2000 - (vals.run_hours ?? 0);
+    if (spec.id === "temperature_margin")
+      value = 90 - (vals.motor_temperature ?? 0);
     if (value !== null) {
       fields[spec.id] = {
-        ...(fields[spec.id] ?? { fieldId: spec.id, sourceKind: "calculated", confidence: null }),
+        ...(fields[spec.id] ?? {
+          fieldId: spec.id,
+          sourceKind: "calculated",
+          confidence: null,
+        }),
         value: Math.round(value * 100) / 100,
         unit: spec.unit,
         state: "unverified",
@@ -178,7 +231,17 @@ function recomputeTask(task: Task): Task {
   const conflicts = detectConflicts(next);
   // keep resolutions already recorded
   const merged: Conflict[] = conflicts.map((c) => {
-    const prior = task.conflicts.find((p) => p.id === c.id && p.resolved);
+    const prior = task.conflicts.find(
+      (p) =>
+        p.id === c.id &&
+        p.resolved &&
+        p.resolutionEvidenceId === fields[c.fieldId]?.evidenceId &&
+        p.values.some(
+          (v) =>
+            v.evidenceId === p.resolutionEvidenceId &&
+            v.value === fields[c.fieldId]?.value,
+        ),
+    );
     return prior ? { ...c, ...prior } : c;
   });
   return { ...next, conflicts: merged, updatedAt: nowISO() };
@@ -229,7 +292,13 @@ export const useAppStore = create<AppState>()(
         for (const t of tasks) {
           const ev: Evidence[] = [];
           for (const e of t.evidence) {
-            if (!e.dataUrl && (e.type === "photo" || e.type === "document" || e.type === "form")) {
+            if (
+              !e.dataUrl &&
+              (e.type === "audio" ||
+                e.type === "photo" ||
+                e.type === "document" ||
+                e.type === "form")
+            ) {
               const blob = await getBlob(e.id);
               if (typeof blob === "string" && blob) {
                 ev.push({ ...e, dataUrl: blob });
@@ -256,29 +325,34 @@ export const useAppStore = create<AppState>()(
 
       setRole: (role) => set({ role }),
       setTheme: (theme) => {
-        try { localStorage.setItem("karya-display-theme", theme); } catch {}
+        try {
+          localStorage.setItem("karya-display-theme", theme);
+        } catch {}
         set({ theme });
       },
       setVoice: (v) => set((s) => ({ voice: { ...s.voice, ...v } })),
       setLang: (lang) => set((s) => ({ voice: { ...s.voice, lang } })),
       setOnline: (online) => set({ online }),
       setActiveTask: (activeTaskId) => set({ activeTaskId }),
-      notify: (text, tone = "info") => set({ toast: { id: uid("toast"), text, tone } }),
+      notify: (text, tone = "info") =>
+        set({ toast: { id: uid("toast"), text, tone } }),
       clearToast: () => set({ toast: null }),
 
       setField: (taskId, fieldId, patch) =>
         set((s) => ({
           tasks: s.tasks.map((t) => {
             if (t.id !== taskId) return t;
-            const existing: FieldValue =
-              t.fields[fieldId] ?? {
-                fieldId,
-                value: null,
-                sourceKind: getField(fieldId)?.sourceKind ?? "measured",
-                confidence: null,
-                state: "missing",
-              };
-            const updated = recomputeTask({ ...t, fields: { ...t.fields, [fieldId]: { ...existing, ...patch } } });
+            const existing: FieldValue = t.fields[fieldId] ?? {
+              fieldId,
+              value: null,
+              sourceKind: getField(fieldId)?.sourceKind ?? "measured",
+              confidence: null,
+              state: "missing",
+            };
+            const updated = recomputeTask({
+              ...t,
+              fields: { ...t.fields, [fieldId]: { ...existing, ...patch } },
+            });
             return updated;
           }),
         })),
@@ -293,7 +367,12 @@ export const useAppStore = create<AppState>()(
               ...t,
               fields: {
                 ...t.fields,
-                [fieldId]: { ...f, state: "confirmed", confirmedBy: "worker", confirmedAt: nowISO() },
+                [fieldId]: {
+                  ...f,
+                  state: "confirmed",
+                  confirmedBy: "worker",
+                  confirmedAt: nowISO(),
+                },
               },
               audit: [
                 ...t.audit,
@@ -318,7 +397,13 @@ export const useAppStore = create<AppState>()(
               ...t,
               fields: {
                 ...t.fields,
-                [fieldId]: { ...f, value: null, state: "missing", confidence: null, confirmedBy: undefined },
+                [fieldId]: {
+                  ...f,
+                  value: null,
+                  state: "missing",
+                  confidence: null,
+                  confirmedBy: undefined,
+                },
               },
               audit: [
                 ...t.audit,
@@ -338,7 +423,18 @@ export const useAppStore = create<AppState>()(
             if (t.id !== taskId) return t;
             return recomputeTask({
               ...t,
-              evidence: [...t.evidence, ev],
+              evidence: [
+                ...t.evidence.map((old) =>
+                  old.stepId === ev.stepId &&
+                  old.label === ev.label &&
+                  !old.supersededBy &&
+                  old.quality !== "good" &&
+                  ev.quality === "good"
+                    ? { ...old, supersededBy: ev.id }
+                    : old,
+                ),
+                ev,
+              ],
               audit: [
                 ...t.audit,
                 auditEvent(t.assignee, "worker", "Evidence captured", {
@@ -376,7 +472,9 @@ export const useAppStore = create<AppState>()(
             };
             void putBlob(newId, shot.dataUrl);
             const evidence = t.evidence
-              .map((e) => (e.id === evidenceId ? { ...e, supersededBy: newId } : e))
+              .map((e) =>
+                e.id === evidenceId ? { ...e, supersededBy: newId } : e,
+              )
               .concat(replacement);
             return recomputeTask({
               ...t,
@@ -445,7 +543,10 @@ export const useAppStore = create<AppState>()(
         const lang = get().voice.lang;
         const t = get().tasks.find((x) => x.id === taskId);
         if (!t) return null;
-        const replyLang: "hi-IN" | "en-IN" = lang === "hi-IN" ? "hi-IN" : "en-IN";
+        const replyLang: "hi-IN" | "en-IN" =
+          lang === "hi-IN" ? "hi-IN" : "en-IN";
+        const sourceId = uid("E");
+        if(opts?.audio) void putBlob(sourceId,opts.audio);
         const workerMsg = msg("worker", text, {
           kind: "transcript",
           lang,
@@ -455,33 +556,53 @@ export const useAppStore = create<AppState>()(
 
         // ---- 1. values: server-merged (rules + grounded model) or local rules
         const local = extract(text, { noisy: opts?.noisy });
-        const found = (opts?.values ?? local.values).filter((v) => !!getField(v.fieldId));
+        const found = (opts?.values ?? local.values).filter(
+          (v) => !!getField(v.fieldId),
+        );
         const low = found.filter((f) => (f.confidence ?? 0) < 0.9);
 
         // ---- 2. authority boundary (never skipped) ----------------------
         const det = detectEscalation(text, TASK_PACK.escalationTriggers);
         const esc =
-          opts?.escalation !== undefined
+          opts?.escalation != null
             ? opts.escalation
             : det.isEscalation
-              ? { phrase: det.phrase, qualification: det.qualification, reason: det.reason }
+              ? {
+                  phrase: det.phrase,
+                  qualification: det.qualification,
+                  reason: det.reason,
+                }
               : null;
 
         const fields = { ...t.fields };
-        for (const v of found) {
+        for (const v of esc ? [] : found) {
           const spec = getField(v.fieldId);
           if (!spec) continue;
           const prev = fields[v.fieldId];
           const alternates = [...(prev?.alternates ?? [])];
-          const isDifferent = prev && prev.value !== null && String(prev.value) !== String(v.value);
-          if (isDifferent && prev?.evidenceId && !alternates.some((a) => String(a.value) === String(prev.value))) {
-            alternates.push({ value: prev.value as string | number, evidenceId: prev.evidenceId, unit: prev.unit });
+          const isDifferent =
+            prev &&
+            prev.value !== null &&
+            String(prev.value) !== String(v.value);
+          if (
+            isDifferent &&
+            prev?.evidenceId &&
+            !alternates.some((a) => String(a.value) === String(prev.value))
+          ) {
+            alternates.push({
+              value: prev.value as string | number,
+              evidenceId: prev.evidenceId,
+              unit: prev.unit,
+            });
           }
           fields[v.fieldId] = {
             fieldId: v.fieldId,
             value: v.value,
             unit: v.unit ?? spec.unit,
-            evidenceId: prev?.evidenceId && !isDifferent ? prev.evidenceId : `voice:${workerMsg.id}`,
+            evidenceId:
+              prev?.evidenceId && !isDifferent
+                ? prev.evidenceId
+                : sourceId,
             sourceKind: spec.sourceKind,
             confidence: v.confidence,
             state: "ai-extracted",
@@ -492,9 +613,9 @@ export const useAppStore = create<AppState>()(
         }
 
         const audioEv: Evidence = {
-          id: uid("E"),
-          type: "audio",
-          label: `Spoken note · step ${t.currentStepId}`,
+          id: sourceId,
+          type: opts?.audio || opts?.simulated ? "audio" : "note", dataUrl: opts?.audio,
+          label: `Note · step ${t.currentStepId}`,
           stepId: t.currentStepId,
           capturedAt: nowISO(),
           quality: opts?.noisy ? "unreadable" : "good",
@@ -506,10 +627,17 @@ export const useAppStore = create<AppState>()(
           simulated: opts?.simulated ?? true,
         };
 
-        const nextTask = recomputeTask({ ...t, fields, evidence: [...t.evidence, audioEv] });
+        const nextTask = recomputeTask({
+          ...t,
+          fields,
+          evidence: [...t.evidence, audioEv],
+        });
         const outcomes = evaluateRules(nextTask);
         const summary = ruleSummary(outcomes);
-        const missing = missingFieldsForStep(stepFields(t.currentStepId), found).filter((id) => {
+        const missing = missingFieldsForStep(
+          stepFields(t.currentStepId),
+          found,
+        ).filter((id) => {
           const f = nextTask.fields[id];
           return !(f && f.value !== null && f.state !== "missing");
         });
@@ -522,22 +650,31 @@ export const useAppStore = create<AppState>()(
             id: uid("ESC"),
             reason: esc.reason,
             workerRequest: text,
-            relatedEvidenceIds: nextTask.evidence.filter((e) => !e.supersededBy).map((e) => e.id),
+            relatedEvidenceIds: [...nextTask.evidence].reverse()
+              .filter((e) => !e.supersededBy)
+              .map((e) => e.id),
             observedFacts: Object.values(nextTask.fields)
               .filter((f) => f.value !== null && f.value !== "")
-              .map((f) => `${getField(f.fieldId)?.label ?? f.fieldId}: ${f.value}${f.unit ? ` ${f.unit}` : ""} (${f.evidenceId ?? "no evidence"})`),
+              .map(
+                (f) =>
+                  `${getField(f.fieldId)?.label ?? f.fieldId}: ${f.value}${f.unit ? ` ${f.unit}` : ""} (${f.evidenceId ?? "no evidence"})`,
+              ),
             unresolvedIssues: nextTask.conflicts
               .filter((c) => !c.resolved)
-              .map((c) => `${c.fieldId}: ${c.values.map((v) => v.value).join(" vs ")}`),
+              .map(
+                (c) =>
+                  `${c.fieldId}: ${c.values.map((v) => v.value).join(" vs ")}`,
+              ),
             requiredQualification: esc.qualification,
             createdAt: nowISO(),
             status: "open",
           };
-          const base = replyLang === "hi-IN" ? ESCALATION_REPLY.hi : ESCALATION_REPLY.en;
+          const base =
+            replyLang === "hi-IN" ? ESCALATION_REPLY.hi : ESCALATION_REPLY.en;
           const routed =
             replyLang === "hi-IN"
-              ? ` मैंने यह सवाल आपकी रीडिंग और फोटो के साथ ${qualificationHi(esc.qualification)} को भेज दिया है।`
-              : ` I have sent your question with the readings and photos to a ${esc.qualification}.`;
+              ? ` मैंने यह सवाल ${qualificationHi(esc.qualification)} की समीक्षा के लिए रखा है।`
+              : ` I’ve saved this question for review by a ${esc.qualification}.`;
           replyText = base + routed;
           replyKind = "escalation";
         } else {
@@ -547,7 +684,9 @@ export const useAppStore = create<AppState>()(
             missingFieldIds: missing,
             lang: replyLang,
             // only contradictions this utterance is part of
-            contradictionCount: nextTask.conflicts.filter((c) => !c.resolved && found.some((f) => f.fieldId === c.fieldId)).length,
+            contradictionCount: nextTask.conflicts.filter(
+              (c) => !c.resolved && found.some((f) => f.fieldId === c.fieldId),
+            ).length,
             blockingCount: summary.blocking,
             stepId: t.currentStepId,
             askConfirm: !!opts?.askConfirm,
@@ -562,7 +701,9 @@ export const useAppStore = create<AppState>()(
           lang: replyLang,
           meta: {
             extracted: found,
-            confidence: found.length ? Math.min(...found.map((f) => f.confidence ?? 0)) : null,
+            confidence: found.length
+              ? Math.min(...found.map((f) => f.confidence ?? 0))
+              : null,
             latencyMs: opts?.latencyMs ?? local.latencyMs,
             service: "sarvam-stt",
           },
@@ -571,7 +712,9 @@ export const useAppStore = create<AppState>()(
         const updated: Task = {
           ...nextTask,
           messages: [...nextTask.messages, workerMsg, copilotMsg],
-          escalations: escalation ? [...nextTask.escalations, escalation] : nextTask.escalations,
+          escalations: escalation
+            ? [...nextTask.escalations, escalation]
+            : nextTask.escalations,
           stepStatus: {
             ...nextTask.stepStatus,
             [t.currentStepId]: escalation
@@ -587,10 +730,19 @@ export const useAppStore = create<AppState>()(
             auditEvent("sarvam-stt", "system", "Transcript captured", {
               evidenceId: audioEv.id,
               detail: `${local.language.lang}${local.language.mixed ? " (code-mixed)" : ""}${opts?.latencyMs ? ` · ${opts.latencyMs} ms` : ""}`,
-              modelVersion: opts?.simulated === false ? `saaras:v4 · ${opts?.engine ?? "rules"}` : "demo utterance (simulated)",
+              modelVersion:
+                opts?.simulated === false
+                  ? `saaras:v4 · ${opts?.engine ?? "rules"}`
+                  : "demo utterance (simulated)",
             }),
             auditEvent("extractor", "system", "Fields extracted", {
-              detail: found.map((f) => `${f.fieldId}=${f.value}${f.unit ?? ""} @${f.confidence} [${f.rule}]`).join(", ") || "no match",
+              detail:
+                found
+                  .map(
+                    (f) =>
+                      `${f.fieldId}=${f.value}${f.unit ?? ""} @${f.confidence} [${f.rule}]`,
+                  )
+                  .join(", ") || "no match",
             }),
             auditEvent("rules-engine", "system", "Validation run", {
               detail: `${summary.pass} pass · ${summary.fail} fail · ${summary.warn} warn`,
@@ -605,27 +757,63 @@ export const useAppStore = create<AppState>()(
           ],
         };
 
-        set((s) => ({ tasks: s.tasks.map((x) => (x.id === taskId ? updated : x)) }));
-        return { messageId: copilotMsg.id, reply: replyText, replyLang, kind: replyKind, found, escalated: !!escalation, missing };
+        set((s) => ({
+          tasks: s.tasks.map((x) => (x.id === taskId ? updated : x)),
+        }));
+        return {
+          messageId: copilotMsg.id,
+          reply: replyText,
+          replyLang,
+          kind: replyKind,
+          found,
+          escalated: !!escalation,
+          missing,
+        };
       },
 
       addExchange: (taskId, workerText, copilotText, extra) => {
         const lang = get().voice.lang;
-        const replyLang: "hi-IN" | "en-IN" = lang === "hi-IN" ? "hi-IN" : "en-IN";
+        const replyLang: "hi-IN" | "en-IN" =
+          lang === "hi-IN" ? "hi-IN" : "en-IN";
         const t = get().tasks.find((x) => x.id === taskId);
         if (!t) return "";
         const out: ChatMessage[] = [];
-        if (workerText) out.push(msg("worker", workerText, { kind: "transcript", lang, stepId: t.currentStepId, simulated: extra?.simulated ?? false }));
-        const reply = msg("copilot", copilotText, { kind: extra?.kind ?? "info", lang: replyLang, stepId: extra?.stepId ?? t.currentStepId });
+        if (workerText)
+          out.push(
+            msg("worker", workerText, {
+              kind: "transcript",
+              lang,
+              stepId: t.currentStepId,
+              simulated: extra?.simulated ?? false,
+            }),
+          );
+        const reply = msg("copilot", copilotText, {
+          kind: extra?.kind ?? "info",
+          lang: replyLang,
+          stepId: extra?.stepId ?? t.currentStepId,
+        });
         out.push(reply);
-        set((s) => ({ tasks: s.tasks.map((x) => (x.id === taskId ? { ...x, messages: [...x.messages, ...out] } : x)) }));
+        set((s) => ({
+          tasks: s.tasks.map((x) =>
+            x.id === taskId ? { ...x, messages: [...x.messages, ...out] } : x,
+          ),
+        }));
         return reply.id;
       },
 
       patchMessage: (taskId, messageId, text, lang) =>
         set((s) => ({
           tasks: s.tasks.map((x) =>
-            x.id !== taskId ? x : { ...x, messages: x.messages.map((m) => (m.id === messageId ? { ...m, text, lang: lang ?? m.lang } : m)) },
+            x.id !== taskId
+              ? x
+              : {
+                  ...x,
+                  messages: x.messages.map((m) =>
+                    m.id === messageId
+                      ? { ...m, text, lang: lang ?? m.lang }
+                      : m,
+                  ),
+                },
           ),
         })),
 
@@ -635,7 +823,12 @@ export const useAppStore = create<AppState>()(
             if (t.id !== taskId) return t;
             const pack = getPack(t.packId);
             const idx = pack.steps.findIndex((x) => x.id === stepId);
-            if(idx<0 || t.currentStepId!==stepId || requirements(t,pack.steps[idx]).some(c=>!c.done)) return t;
+            if (
+              idx < 0 ||
+              t.currentStepId !== stepId ||
+              requirements(t, pack.steps[idx]).some((c) => !c.done)
+            )
+              return t;
             const nextStep = pack.steps[idx + 1];
             return {
               ...t,
@@ -675,7 +868,10 @@ export const useAppStore = create<AppState>()(
                   currentStepId: stepId,
                   stepStatus:
                     t.stepStatus[stepId] === "not-started"
-                      ? { ...t.stepStatus, [stepId]: "in-progress" as StepStatus }
+                      ? {
+                          ...t.stepStatus,
+                          [stepId]: "in-progress" as StepStatus,
+                        }
                       : t.stepStatus,
                 },
           ),
@@ -685,23 +881,45 @@ export const useAppStore = create<AppState>()(
         set((s) => ({
           tasks: s.tasks.map((t) => {
             if (t.id !== taskId) return t;
+            const sourceId = uid("E");
             const escalation: Escalation = {
               id: uid("ESC"),
               reason: payload.reason,
               workerRequest: payload.request,
-              relatedEvidenceIds: t.evidence.filter((e) => !e.supersededBy).map((e) => e.id),
+              relatedEvidenceIds: [
+                sourceId,
+                ...t.evidence.filter((e) => !e.supersededBy).map((e) => e.id),
+              ],
               observedFacts: Object.values(t.fields)
                 .filter((f) => f.value !== null && f.value !== "")
-                .map((f) => `${getField(f.fieldId)?.label ?? f.fieldId}: ${f.value}${f.unit ? ` ${f.unit}` : ""}`),
-              unresolvedIssues: t.conflicts.filter((c) => !c.resolved).map((c) => c.fieldId),
+                .map(
+                  (f) =>
+                    `${getField(f.fieldId)?.label ?? f.fieldId}: ${f.value}${f.unit ? ` ${f.unit}` : ""}`,
+                ),
+              unresolvedIssues: t.conflicts
+                .filter((c) => !c.resolved)
+                .map((c) => c.fieldId),
               requiredQualification: payload.qualification,
               createdAt: nowISO(),
               status: "open",
             };
             return {
               ...t,
+              evidence: [
+                ...t.evidence,
+                {
+                  id: sourceId,
+                  label: "Question for the reviewer",
+                  type: "note" as const,
+                  transcript: payload.request,
+                  stepId: t.currentStepId,
+                  capturedAt: nowISO(),
+                  version: 1,
+                  service: "worker-entry" as const,
+                  quality: "good" as const,
+                },
+              ],
               escalations: [...t.escalations, escalation],
-              state: t.state === "Reviewed" ? t.state : "Expert Review",
               audit: [
                 ...t.audit,
                 auditEvent(t.assignee, "worker", "Escalation raised", {
@@ -741,10 +959,15 @@ export const useAppStore = create<AppState>()(
               stepStatus: { ...t.stepStatus, S8: "completed" as StepStatus },
               audit: [
                 ...t.audit,
-                auditEvent(payload.name, "reviewer", "Professional conclusion recorded", {
-                  detail: `${payload.qualification} · signed off. Separate from worker observations and AI suggestions.`,
-                  humanConfirmation: true,
-                }),
+                auditEvent(
+                  payload.name,
+                  "reviewer",
+                  "Professional conclusion recorded",
+                  {
+                    detail: `${payload.qualification} · signed off. Separate from worker observations and AI suggestions.`,
+                    humanConfirmation: true,
+                  },
+                ),
                 auditEvent(payload.name, "reviewer", "State change", {
                   from: t.state,
                   to: "Reviewed",
@@ -762,8 +985,8 @@ export const useAppStore = create<AppState>()(
               ...t,
               state: "In Progress",
               currentStepId: stepId,
-              stepStatus: {...t.stepStatus,[stepId]:"in-progress"},
-              changeRequest: {note,stepId},
+              stepStatus: { ...t.stepStatus, [stepId]: "in-progress" },
+              changeRequest: { note, stepId },
               escalations: t.escalations.map((e) =>
                 e.status === "open" || e.status === "under-review"
                   ? { ...e, status: "returned" as const, reviewerRemarks: note }
@@ -787,10 +1010,14 @@ export const useAppStore = create<AppState>()(
               ? {
                   ...t,
                   state,
-                  changeRequest: state==="Expert Review"?undefined:t.changeRequest,
+                  changeRequest:
+                    state === "Expert Review" ? undefined : t.changeRequest,
                   audit: [
                     ...t.audit,
-                    auditEvent(t.assignee, "worker", "State change", { from: t.state, to: state }),
+                    auditEvent(t.assignee, "worker", "State change", {
+                      from: t.state,
+                      to: state,
+                    }),
                   ],
                 }
               : t,
@@ -799,9 +1026,16 @@ export const useAppStore = create<AppState>()(
 
       resetDemo: () => {
         const tasks = buildSeedTasks();
-        set({ tasks, activeTaskId: "t1", booted: true, hydratedImages: true, toast: null });
+        set({
+          tasks,
+          activeTaskId: "t1",
+          booted: true,
+          hydratedImages: true,
+          toast: null,
+        });
         for (const t of tasks) {
-          for (const e of t.evidence) if (e.dataUrl) void putBlob(e.id, e.dataUrl);
+          for (const e of t.evidence)
+            if (e.dataUrl) void putBlob(e.id, e.dataUrl);
         }
       },
     }),
@@ -823,8 +1057,10 @@ export const useAppStore = create<AppState>()(
   ),
 );
 
-export const selectActiveTask = (s: AppState) => s.tasks.find((t) => t.id === s.activeTaskId);
-export const selectTask = (id: string) => (s: AppState) => s.tasks.find((t) => t.id === id);
+export const selectActiveTask = (s: AppState) =>
+  s.tasks.find((t) => t.id === s.activeTaskId);
+export const selectTask = (id: string) => (s: AppState) =>
+  s.tasks.find((t) => t.id === id);
 export const selectStepPrompt = (stepId: string, lang: LangCode) => {
   const p = STEP_PROMPTS[stepId];
   if (!p) return "";

@@ -8,7 +8,7 @@ import type {Task} from "@/lib/types";
 
 function nextStep(task:Task){
  const available=getPack(task.packId).steps.filter(step=>
-   !["completed","escalated"].includes(task.stepStatus[step.id]) &&
+   task.stepStatus[step.id]!=="completed" &&
    step.dependsOn.every(id=>task.stepStatus[id]==="completed")
  );
  return available.find(step=>step.id===task.currentStepId)??available[0];

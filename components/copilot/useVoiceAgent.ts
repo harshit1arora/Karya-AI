@@ -190,7 +190,7 @@ export function useVoiceAgent(opts: { taskId: string; lang: LangCode; liveApi: b
   // ---- one understood turn ----------------------------------------------------
 
   const handleTranscript = useCallback(
-    async (transcript: string, meta: { sttMs?: number; typed?: boolean; simulated?: boolean }): Promise<{ text: string; messageId?: string; advanced?: boolean; pause?: boolean } | null> => {
+    async (transcript: string, meta: { audio?:string; sttMs?: number; typed?: boolean; simulated?: boolean }): Promise<{ text: string; messageId?: string; advanced?: boolean; pause?: boolean } | null> => {
       const t = task();
       if (!t) return null;
       const store = useAppStore.getState();
@@ -317,6 +317,7 @@ export function useVoiceAgent(opts: { taskId: string; lang: LangCode; liveApi: b
 
       // observation / authority, or offline rules when the server is unreachable
       const r = store.submitUtterance(taskId, transcript, {
+        audio:meta.audio,
         simulated: !!meta.simulated,
         values: u?.values,
         escalation: u ? u.escalation : undefined,
@@ -416,7 +417,14 @@ export function useVoiceAgent(opts: { taskId: string; lang: LangCode; liveApi: b
     }
 
     unclear.current = 0;
-    const out = await handleTranscript(stt.transcript, { sttMs: stt.latencyMs });
+    const audio=await new Promise<string|undefined>(resolve=>{
+      const reader=new FileReader();
+      reader.onload=()=>resolve(String(reader.result));
+      reader.onerror=()=>resolve(undefined);
+      reader.readAsDataURL(rec.blob);
+    });
+    if (my !== session.current) return "stop";
+    const out = await handleTranscript(stt.transcript, { audio, sttMs: stt.latencyMs });
     if (my !== session.current || !out) return "stop";
     if (out.advanced) return "stop"; // the new step's prompt takes over
     if (out.pause) {

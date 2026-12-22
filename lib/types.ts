@@ -39,6 +39,7 @@ export type FieldState =
 export type SourceKind = "measured" | "reported" | "calculated" | "suggested";
 
 export type ServiceTag =
+  | "local-stt"
   | "sarvam-stt"
   | "sarvam-tts"
   | "vision-ocr"
@@ -56,6 +57,7 @@ export interface ExtractedValue {
 }
 
 export interface Evidence {
+  photoReview?: import("./photo-review").PhotoReview;
   id: string;
   type: EvidenceType;
   label: string;
@@ -261,6 +263,7 @@ export interface Task {
     conclusion?: string;
     signedAt?: string;
   };
+  organizerResults?: ReturnType<typeof import("./organizer").inspect>;
   offlinePending?: number;
   synthetic: boolean;
 }

@@ -1,0 +1,19 @@
+.landing-hero .hero-actions form{display:flex;margin:0}
+.landing-hero .hero-inner{padding-block:clamp(42px,5vw,80px)}
+.landing-hero .hero-inner h1{font-size:clamp(54px,6vw,84px);line-height:1.01}
+.companion-preview{position:relative;width:100%;max-width:484px;margin:auto;isolation:isolate}
+.portrait-stage{position:relative;overflow:hidden;width:89%;margin:auto;aspect-ratio:1.05;border-radius:50% 50% 18% 18%;background:repeating-radial-gradient(circle at 50% 56%,transparent 0 47px,#fff6 48px 49px),linear-gradient(145deg,#bca2e8,#efc7d7 54%,#ffd299);box-shadow:inset 0 1px 4px #fff7}
+.dark .portrait-stage{background:repeating-radial-gradient(circle at 50% 56%,transparent 0 47px,#ffffff25 48px 49px),linear-gradient(145deg,#57406d,#8a5368 60%,#d58966)}
+.portrait-stage img{position:absolute;width:91%;bottom:1%;left:4.5%}
+.portrait-stage button{position:absolute;bottom:17%;right:5%;display:flex;align-items:center;gap:8px;padding:10px 15px;border-radius:50px;color:#271b29;background:#fffaf4;font-weight:600;font-size:14px;box-shadow:0 4px 18px #30132d22}
+.portrait-stage button:hover{background:#ffe3d1}
+.dialogue{position:relative;margin-top:-11%;padding:22px 27px 24px;background:#382340;color:#fffbf5;box-shadow:0 16px 38px #240e2a24;border:1px solid #ffffff29;border-radius:26px}
+.dialogue>div,.dialogue span{display:flex;align-items:center;gap:9px;color:#ffbd98}
+.dialogue>div{font:12px monospace;text-transform:uppercase;letter-spacing:.12em}
+.dialogue span{margin-left:auto;gap:3px;height:21px}
+.dialogue i{width:3px;background:currentColor;border-radius:8px;animation:kaarya-sound .85s ease-in-out infinite alternate}
+@keyframes kaarya-sound{to{transform:scaleY(.25)}}
+.dialogue p{font:400 clamp(25px,2.1vw,32px)/1.12 "Instrument Serif",serif;margin:13px 0}
+.dialogue small{display:block;width:fit-content;margin-left:auto;padding:10px 15px;background:#583957;border-radius:16px 16px 3px;color:#ffecfa;font-size:15px}
+@media(max-width:760px){.companion-preview{max-width:385px}.landing-hero .hero-inner h1{font-size:clamp(44px,12vw,64px)}.dialogue{padding:18px}.landing-hero .hero-actions{flex-wrap:wrap;gap:8px}.landing-hero .hero-actions :is(.worker-button,.outline-action){padding-inline:13px;font-size:14px;gap:6px}.landing-hero .hero-inner article>p{margin-block:17px}.landing-hero .hero-inner{padding-block:32px;gap:14px}}
+@media(prefers-reduced-motion:reduce){.dialogue i{animation:none}}

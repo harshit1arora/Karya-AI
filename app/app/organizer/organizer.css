@@ -1,0 +1,147 @@
+.org {
+  max-width: 790px;
+  margin: 0 auto;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.org header,
+.org section,
+.org > details {
+  margin: 24px 0;
+}
+.org h1,
+.org h2,
+.org h3 {
+  letter-spacing: -0.035em;
+  line-height: 1.14;
+  margin: 10px 0;
+  font-weight: 700;
+}
+.org h1 {
+  font-size: clamp(30px, 4vw, 48px);
+}
+.org h2 {
+  font-size: clamp(23px, 3vw, 32px);
+}
+.org p {
+  margin: 12px 0;
+}
+.org small {
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  font-size: 12px;
+}
+.org section,
+.org > details {
+  padding: clamp(16px, 3vw, 32px);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-top: 4px solid #ffe600;
+}
+.org article {
+  border-top: 1px solid var(--line-strong);
+  padding: 18px 0;
+  margin-top: 12px;
+}
+.org progress {
+  display: block;
+  margin: 12px 0;
+  width: 100%;
+  height: 7px;
+  accent-color: #c19d00;
+}
+.org progress::-webkit-progress-value {
+  background: #ffe600;
+}
+.org progress::-webkit-progress-bar {
+  background: #676773;
+}
+.org .orgActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+}
+.org button,
+.org .orgFile {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 14px;
+  background: transparent;
+  border: 1px solid var(--line-strong);
+  font-weight: 600;
+  color: inherit;
+  cursor: pointer;
+  max-width: 100%;
+}
+.org button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.org .primaryPack {
+  background: #ffe600;
+  color: #202024;
+  border-color: #ffe600;
+}
+.org label {
+  display: block;
+  font-weight: 600;
+}
+.org input:not([type="file"]),
+.org select {
+  display: block;
+  font: inherit;
+  color: inherit;
+  background: var(--elevated);
+  border: 1px solid var(--line-strong);
+  width: 100%;
+  min-height: 48px;
+  margin: 8px 0 12px;
+  padding: 10px;
+}
+.org .orgFile {
+  position: relative;
+  margin: 10px 8px 8px 0;
+}
+.org .orgFile input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.org .orgFile:focus-within {
+  outline: 2px solid currentColor;
+}
+.org summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.org img,
+.org audio {
+  display: block;
+  max-width: 100%;
+  max-height: 280px;
+  object-fit: contain;
+  margin: 12px 0;
+}
+.org .orgFlag {
+  padding: 14px;
+  border-inline-start: 4px solid #edac00;
+  background: var(--elevated);
+}
+
+.org .taskTalk{margin:0 auto;padding:clamp(12px,2vw,24px);border-radius:18px}
+.taskTalk .talkIdentity,.taskTalk form{display:flex;align-items:center;gap:10px;margin:14px 0}
+.taskTalk canvas{width:clamp(78px,18vw,132px);height:auto;aspect-ratio:1;border-radius:50%;background:#ffe600}
+.taskTalk .talkLog{max-height:36dvh;overflow:auto;overscroll-behavior:contain}
+.taskTalk .talkLog p{background:color-mix(in srgb,currentColor 7%,transparent);padding:12px 16px;border-radius:16px 16px 16px 2px;width:fit-content;max-width:91%;white-space:pre-wrap}
+.taskTalk .talkLog p[data-worker=true]{margin-left:auto;background:#ffe600;color:#202028;border-radius:16px 16px 2px 16px}
+.org .taskTalk form input{flex:1;min-width:0;border:1px solid var(--line-strong);padding:12px;border-radius:14px;background:transparent;color:inherit}
+.org .taskTalk button{padding:9px 12px;border-radius:12px}
+.taskTalk summary{cursor:pointer}

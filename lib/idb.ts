@@ -1,7 +1,7 @@
 // Minimal IndexedDB wrapper for evidence blobs and offline drafts.
 // Guarded so it is a no-op during SSR.
 
-import { workspaceKey } from "./workspace-key";
+import { workspaceId } from "./workspace-key";
 const DB_VERSION = 1;
 const STORE = "blobs";
 
@@ -13,14 +13,17 @@ function open(): Promise<IDBDatabase> {
   }
   if (dbPromise) return dbPromise;
   dbPromise = new Promise((resolve, reject) => {
-    const req = indexedDB.open("kaarya-work-" + workspaceKey(), DB_VERSION);
+    const req = indexedDB.open("kaarya-work-" + workspaceId, DB_VERSION);
     req.onupgradeneeded = () => {
       const db = req.result;
       if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE);
       if (!db.objectStoreNames.contains("drafts")) db.createObjectStore("drafts");
     };
     req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error ?? new Error("IndexedDB open failed"));
+    req.onerror = () => {
+      dbPromise = null;
+      reject(req.error ?? new Error("IndexedDB open failed"));
+    };
   });
   return dbPromise;
 }
@@ -30,7 +33,8 @@ async function tx<T>(store: string, mode: IDBTransactionMode, fn: (s: IDBObjectS
   return new Promise<T>((resolve, reject) => {
     const t = db.transaction(store, mode);
     const req = fn(t.objectStore(store));
-    req.onsuccess = () => resolve(req.result);
+    t.oncomplete = () => resolve(req.result);
+    t.onabort = () => reject(t.error ?? new Error("IndexedDB transaction aborted"));
     req.onerror = () => reject(req.error ?? new Error("IndexedDB request failed"));
   });
 }
@@ -51,11 +55,12 @@ export async function getBlob(key: string): Promise<Blob | string | undefined> {
   }
 }
 
-export async function saveDraft(taskId: string, snapshot: unknown): Promise<void> {
+export async function saveDraft(taskId: string, snapshot: unknown): Promise<boolean> {
   try {
     await tx<IDBValidKey>("drafts", "readwrite", (s) => s.put(snapshot, taskId));
+    return true;
   } catch {
-    /* noop */
+    return false;
   }
 }
 
@@ -75,3 +80,10 @@ export async function clearAll(): Promise<void> {
     /* noop */
   }
 }
+
+export type Transcript={id:string;name:string;topic:string;at:number;lines:string[]};
+export const chatDB={
+ list:()=>tx<Transcript[]>("drafts","readonly",s=>s.getAll(IDBKeyRange.bound("chat/","chat/~"))),
+ save:(chat:Transcript)=>tx("drafts","readwrite",s=>s.put(chat,"chat/"+chat.id)),
+ remove:(id:string)=>tx("drafts","readwrite",s=>s.delete("chat/"+id))
+};

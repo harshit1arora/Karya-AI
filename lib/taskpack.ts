@@ -1,3 +1,6 @@
+import {organizerPack} from "./organizer";
+import {consultPack} from "./consult";
+import {practicePacks} from "./handover";
 import type { TaskPack } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -331,9 +334,10 @@ export const TASK_PACK: TaskPack = {
 };
 
 export function getPack(packId: string): TaskPack {
-  // Single pack in this build; kept as a lookup so real packs can be registered.
-  if (packId === TASK_PACK.id) return TASK_PACK;
-  return TASK_PACK;
+  const configured=organizerPack(packId);
+  if(configured)return configured;
+  if(packId===consultPack.id)return consultPack;
+  return practicePacks.find(p=>p.id===packId)??TASK_PACK;
 }
 
 export function getField(fieldId: string) {

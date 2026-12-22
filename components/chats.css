@@ -1,0 +1,41 @@
+.chatArchive[open] {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(92vw, 520px);
+  max-height: 80dvh;
+  background: var(--surface, #fff);
+  color: var(--ink, #23232c);
+  padding: 24px;
+  overflow: auto;
+  border-radius: 16px;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.chatArchive::backdrop {
+  background: #101018aa;
+}
+.chatArchive[open] button {
+  width: auto;
+  height: auto;
+  background: #ffe600;
+  color: #15151a;
+  padding: 10px 14px;
+  border-radius: 12px;
+  display: inline-flex;
+}
+.chatArchive h2 {
+  font-size: 24px;
+  font-weight: bold;
+  margin: 12px 0;
+}
+.chatArchive p,
+.chatArchive details {
+  margin: 12px 0;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.chatArchive summary {
+  cursor: pointer;
+}
