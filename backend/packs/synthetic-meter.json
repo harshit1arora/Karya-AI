@@ -1,0 +1,20 @@
+{
+  "id": "synthetic-meter-check",
+  "version": "1.0.0-synthetic",
+  "title": "Synthetic meter check",
+  "subtitle": "Demonstrates a task pack that was not hardcoded into the frontend",
+  "organizer": "KAARYA AI DEMO - NOT AN OFFICIAL CHECKLIST",
+  "taskType": "meter-check",
+  "synthetic": true,
+  "steps": [
+    {"id": "identity", "order": 1, "title": "Identify the meter", "fieldIds": ["meter_serial"], "evidenceRequired": [{"type": "photo", "label": "Meter plate", "min": 1}], "dependsOn": [], "mandatory": true},
+    {"id": "reading", "order": 2, "title": "Record the reading", "fieldIds": ["meter_reading"], "evidenceRequired": [{"type": "photo", "label": "Display", "min": 1}], "dependsOn": ["identity"], "mandatory": true}
+  ],
+  "fields": [
+    {"id": "meter_serial", "label": "meter serial", "type": "text", "required": true, "stepId": "identity", "sourceKind": "reported", "aliases": ["serial number"]},
+    {"id": "meter_reading", "label": "meter reading", "type": "number", "unit": "kWh", "required": true, "stepId": "reading", "sourceKind": "measured", "range": {"min": 0, "max": 999999}, "aliases": ["reading"], "conflictTolerance": 0}
+  ],
+  "authorityBoundaries": ["The worker cannot decide compliance or safety"],
+  "escalationTriggers": ["safe to leave", "approved"],
+  "calculations": []
+}

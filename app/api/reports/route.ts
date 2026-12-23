@@ -38,6 +38,7 @@ async function read(path: string) {
 export async function GET(req: Request) {
   const user = await currentWorker();
   if (!user) return json({}, 401);
+  if (process.env.NEXT_PUBLIC_BACKEND_URL) return json({error:"Reports now live in the connected backend."},410);
   if (req.headers.get("x-workspace") !== user.id)
     return json({ error: "Account changed. Reload this page." }, 403);
   const queue = new URL(req.url).searchParams.get("queue") === "1";
@@ -68,6 +69,7 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const user = await currentWorker();
   if (!user) return json({}, 401);
+  if (process.env.NEXT_PUBLIC_BACKEND_URL) return json({error:"Reports now live in the connected backend."},410);
   if (req.headers.get("x-workspace") !== user.id)
     return json({ error: "Account changed. Reload this page." }, 403);
   if (req.headers.get("origin") !== new URL(req.url).origin)

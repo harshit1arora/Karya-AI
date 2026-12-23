@@ -53,6 +53,7 @@ export function AppShell({
   id: string;
 }) {
   const path = usePathname();
+  const connected = !!process.env.NEXT_PUBLIC_BACKEND_URL;
   const [packId,selectPack]=useState(organizerPacks[0]?.id);
   const [legacy,setLegacy]=useState(false);
   const [companion,setCompanion]=useState(profile.character);
@@ -71,7 +72,7 @@ export function AppShell({
   }, [id, profile]);
   const booted = useAppStore((s) => s.booted && s.hydratedImages);
   useEffect(() => {
-    if (!booted || profile.profession !== "Maintenance technician") return;
+    if (!booted || connected || path==="/app/live" || profile.profession !== "Maintenance technician") return;
     let stopped = false,
       loading = false;
     const tags = new Map<string, string>();
@@ -125,7 +126,7 @@ export function AppShell({
       clearInterval(timer);
       window.removeEventListener("focus", sync);
     };
-  }, [booted, id, path, profile.profession]);
+  }, [booted, connected, id, path, profile.profession]);
   if(path==="/app/copilot"&&pack&&!legacy){
     return <main>
       <Assignment key={pack.id} pack={pack} bot={companion==="Arin"?"Arin":"Mira"}
@@ -135,8 +136,11 @@ export function AppShell({
   }
   const scoped =
     profile.profession !== "Maintenance technician" &&
-    !["/app/profile", "/app/settings", "/app/review", "/app/organizer"].includes(path);
-  const pages = [
+    !["/app/profile", "/app/settings", "/app/review", "/app/live", "/app/organizer"].includes(path);
+  const pages = connected ? [
+    { href: "/app/live", label: "Connected workspace", icon: ClipboardList },
+    { href: "/app/profile", label: "Profile", icon: UserRound },
+  ] : [
     { href: "/app", label: "Home", icon: Home },
     { href: "/app/organizer",label:"Task packs",icon:ClipboardList },
     { href: "/app/tasks", label: "Tasks", icon: ClipboardList },
@@ -158,7 +162,7 @@ export function AppShell({
             <strong>{name}</strong>
           </Link>
           <nav aria-label="Worker pages">
-            {reviewer && <Link href="/app/review">Review inbox</Link>}
+            {reviewer && !connected && <Link href="/app/review">Review inbox</Link>}
             {pages.map(({ href, label, icon: Icon }) => (
               <Link
                 key={href}

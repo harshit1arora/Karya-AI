@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <style>
+    @page { size: A4; margin: 18mm; }
+    body { font: 10pt Arial, sans-serif; color: #17213a; }
+    h1, h2 { color: #112044; }
+    h1 { font-size: 20pt; margin-bottom: 4mm; }
+    h2 { font-size: 12pt; border-bottom: 1px solid #ccd3dd; padding-bottom: 2mm; margin-top: 8mm; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { border-bottom: 1px solid #e3e7ec; padding: 2mm; text-align: left; vertical-align: top; }
+    .card { border: 1px solid #ccd3dd; padding: 4mm; margin-top: 3mm; }
+    .muted { color: #59677d; }
+  </style>
+</head>
+<body>
+  <h1>KAARYA AI · Expert dossier</h1>
+  <p class="muted">{{ status }} · Generated {{ dossier.generatedAt }} · Audit head {{ dossier.auditHead }}</p>
+  <div class="card">
+    <strong>{{ dossier.task.title }}</strong><br>
+    {{ dossier.task.code }} · {{ dossier.task.site }} · {{ dossier.task.location }}<br>
+    Pack {{ dossier.task.packId }} v{{ dossier.task.packVersion }}
+    {% if dossier.task.synthetic %}<br><strong>SYNTHETIC DEMO DATA</strong>{% endif %}
+  </div>
+  <h2>Observations and proof</h2>
+  <table><thead><tr><th>Field</th><th>Value</th><th>State</th><th>Evidence ID</th></tr></thead><tbody>
+    {% for id, field in dossier.task.fields.items() %}
+    <tr><td>{{ id }}</td><td>{{ field.value if field.value is not none else 'Unresolved' }} {{ field.unit or '' }}</td>
+      <td>{{ field.state }}</td><td>{{ field.evidenceId or 'None' }}</td></tr>
+    {% endfor %}
+  </tbody></table>
+  <h2>Evidence register</h2>
+  <table><thead><tr><th>ID</th><th>Type</th><th>Step</th><th>Quality</th><th>SHA-256</th></tr></thead><tbody>
+    {% for e in dossier.task.evidence %}<tr><td>{{ e.id }}</td><td>{{ e.type }}</td><td>{{ e.stepId }}</td><td>{{ e.quality }}</td><td>{{ e.sha256 or 'Text note' }}</td></tr>{% endfor %}
+  </tbody></table>
+  <h2>Validation and open questions</h2>
+  {% for rule in dossier.task.validation if rule.result != 'pass' %}
+  <p><strong>{{ rule.result|upper }} · {{ rule.ruleId }}</strong> — {{ rule.reason }}</p>
+  {% endfor %}
+  {% for e in dossier.task.escalations %}<p><strong>Escalation:</strong> {{ e.workerRequest }} · {{ e.status }}</p>{% endfor %}
+  <h2>Expert review</h2>
+  {% if dossier.task.reviewer.signedAt %}
+    <p>{{ dossier.task.reviewer.name }} · {{ dossier.task.reviewer.qualification }} · {{ dossier.task.reviewer.signedAt }}</p>
+    <p>{{ dossier.task.reviewer.conclusion }}</p>
+    <p class="muted">{{ dossier.task.reviewer.remarks }}</p>
+  {% else %}<p>Awaiting a qualified reviewer. No professional conclusion has been made by the copilot.</p>{% endif %}
+</body>
+</html>

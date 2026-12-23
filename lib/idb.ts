@@ -2,7 +2,7 @@
 // Guarded so it is a no-op during SSR.
 
 import { workspaceId } from "./workspace-key";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORE = "blobs";
 
 let dbPromise: Promise<IDBDatabase> | null = null;
@@ -18,8 +18,12 @@ function open(): Promise<IDBDatabase> {
       const db = req.result;
       if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE);
       if (!db.objectStoreNames.contains("drafts")) db.createObjectStore("drafts");
+      if (!db.objectStoreNames.contains("sync-queue")) db.createObjectStore("sync-queue");
     };
-    req.onsuccess = () => resolve(req.result);
+    req.onsuccess = () => {
+      req.result.onversionchange = () => { req.result.close(); dbPromise=null; };
+      resolve(req.result);
+    };
     req.onerror = () => {
       dbPromise = null;
       reject(req.error ?? new Error("IndexedDB open failed"));
@@ -75,6 +79,7 @@ export async function loadDraft<T>(taskId: string): Promise<T | undefined> {
 export async function clearAll(): Promise<void> {
   try {
     await tx<undefined>(STORE, "readwrite", (s) => s.clear() as unknown as IDBRequest<undefined>);
+    await tx<undefined>("sync-queue","readwrite",s=>s.clear());
     await tx<undefined>("drafts", "readwrite", (s) => s.clear() as unknown as IDBRequest<undefined>);
   } catch {
     /* noop */
@@ -87,3 +92,32 @@ export const chatDB={
  save:(chat:Transcript)=>tx("drafts","readwrite",s=>s.put(chat,"chat/"+chat.id)),
  remove:(id:string)=>tx("drafts","readwrite",s=>s.delete("chat/"+id))
 };
+
+export interface QueuedCommand {
+  id: string;
+  actorId: string;
+  taskId: string;
+  baseVersion: number;
+  path: string;
+  body?: Record<string, unknown>;
+  upload?: { stepId: string; type: string; label: string; file: Blob; name: string; supersedes?: string };
+  voice?: { stepId: string; file: Blob; name: string; lang: string };
+  createdAt: string;
+}
+
+export async function enqueueCommand(command: QueuedCommand): Promise<void> {
+  await tx<IDBValidKey>("sync-queue", "readwrite", (s) => s.put(command, command.id));
+}
+
+export async function queuedCommands(): Promise<QueuedCommand[]> {
+  const items = await tx<QueuedCommand[]>("sync-queue", "readonly", (s) => s.getAll());
+  return items.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
+
+export async function removeQueuedCommand(id: string): Promise<void> {
+  await tx<undefined>("sync-queue", "readwrite", (s) => s.delete(id) as unknown as IDBRequest<undefined>);
+}
+
+export async function replaceQueuedCommand(command: QueuedCommand): Promise<void> {
+  await tx<IDBValidKey>("sync-queue", "readwrite", (s) => s.put(command, command.id));
+}

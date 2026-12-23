@@ -2,6 +2,12 @@
 
 Kaarya AI is a Next.js 16 and React 19 prototype for guided practice tasks tailored to a worker’s profession. A worker follows an assigned checklist, records observations and evidence, and submits a report for human review. A reviewer can request a change at a particular step or approve the report. Approval records a review decision. It does not certify equipment safety.
 
+## Optional connected workspace
+
+Leave `NEXT_PUBLIC_BACKEND_URL` empty for the built-in Copilot and reports. Configuring it redirects task and review pages to `/app/live` and disables the original reports API. Existing reports remain in their original store and are not migrated automatically.
+
+The [FastAPI setup guide](backend/README.md) covers the shared sign-in bridge, database, storage and reviewer setup. The connected workspace queues offline captures per account and checks the assignment version before replay.
+
 ## Try a conversation
 
 Sign in, complete the five setup questions and open [Task packs](http://localhost:3000/app/organizer). Choose **Talk to Mira**, **Talk to Arin** or **Open task** for the form. Both characters use the same registered checklist, validation rules and report API. Use fictional practice data only.
