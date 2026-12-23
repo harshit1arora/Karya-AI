@@ -19,13 +19,24 @@ export async function POST(req: Request) {
   const redirect = (path: string) =>
     NextResponse.redirect(new URL(path, req.url), 303);
   if (data.get("mode") === "guest") {
-    if (!allowed("guest", 30)) return new Response(null,{status:429});
+    // Only trust platform-supplied network identity on Vercel. For direct
+    // development requests use a browser bucket and cap aggregate creation.
+    const ip=process.env.VERCEL==="1" ? req.headers.get("x-real-ip") : null;
+    const token=req.headers.get("cookie")?.match(/(?:^|;\s*)guest_limit=([a-f0-9]{32})(?:;|$)/)?.[1] ?? randomBytes(16).toString("hex");
+    const bucket=createHash("sha256").update(ip || token).digest("hex");
+    if (!allowed("guest:"+bucket,30) || (!ip && !allowed("guest:unproxied",300)))
+      return new Response(null,{status:429});
+    function guestRedirect(path:string) {
+      const response=redirect(path);
+      if (!ip) response.cookies.set("guest_limit",token,{httpOnly:true,sameSite:"lax",maxAge:3600,path:"/api/account"});
+      return response;
+    }
     // One-tap demo access: a private, random workspace with a ready profile.
     try {
       const id = randomBytes(32).toString("hex");
       if (data.get("start") === "setup") {
         await startSession(id, "Guest worker");
-        return redirect("/setup");
+        return guestRedirect("/setup");
       }
       await put(
         "profiles/" + id + ".json",
@@ -39,7 +50,7 @@ export async function POST(req: Request) {
         { access: "private", addRandomSuffix: false, allowOverwrite: true },
       );
       await startSession(id, "Guest worker");
-      return redirect("/app/copilot");
+      return guestRedirect("/app/copilot");
     } catch {
       return redirect("/login?error=service");
     }
@@ -72,11 +83,17 @@ export async function POST(req: Request) {
         const hash = ((await derive(password, salt, 64)) as Buffer).toString(
           "hex",
         );
-        await put(path, JSON.stringify({ name, salt, hash }), {
-          access: "private",
-          addRandomSuffix: false,
-          allowOverwrite: false,
-        });
+        try {
+          await put(path, JSON.stringify({ name, salt, hash }), {
+            access: "private",
+            addRandomSuffix: false,
+            allowOverwrite: false,
+          });
+        } catch (err) {
+          // A concurrent create may have won since the original lookup.
+          if (await get(path,{access:"private",useCache:false})) return redirect(prefix+"exists");
+          throw err;
+        }
         await startSession(id, name);
       }
     } else {

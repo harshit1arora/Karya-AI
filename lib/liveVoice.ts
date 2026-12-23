@@ -1,6 +1,7 @@
 import { wave } from "./clip";
 export type Language = "auto" | "en" | "hi" | "mix";
 export function command(s: string) {
+  if (/[?？]/.test(s)) return "note";
   const a = s
     .trim()
     .toLowerCase()

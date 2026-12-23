@@ -88,3 +88,39 @@ export async function mouthTrack(url: string) {
   const wav = await dataURL(wave(samples));
   return speechShapes(wav.split(",")[1], frames);
 }
+
+export const consentText =
+  "Use Sarvam for both companions in this tab, including after refresh? Microphone turns, typed messages, the preceding prompt and spoken replies including report readbacks go to Sarvam. Use fictional practice data only.";
+import type { TurnResponse } from "../server/companion";
+export async function understandCompanion(
+  character: string,
+  text: string,
+  task: string,
+  step: number,
+  index: number,
+  previous: string,
+  signal: AbortSignal,
+): Promise<TurnResponse> {
+  const res = await fetch("/api/voice/companion", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      character,
+      text,
+      task,
+      step,
+      index,
+      previous: previous.slice(0, 300),
+    }),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(9000)]),
+  });
+  if (!res.ok) throw Error("Sarvam understanding unavailable");
+  const data = await res.json();
+  signal.throwIfAborted();
+  if (
+    (data?.kind === "answer" && typeof data.value === "string") ||
+    (data?.kind === "reply" && typeof data.message === "string")
+  )
+    return data;
+  throw Error("Invalid turn");
+}

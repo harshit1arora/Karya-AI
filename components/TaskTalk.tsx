@@ -1,16 +1,29 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { stage, turn, type Cursor } from "@/lib/task-talk";
-import { slots, type Pack } from "@/lib/organizer";
+import {ThemeSwitch} from "./ThemeSwitch";
+import Link from "next/link";
+import "./doctor.css";
+import "./task-studio.css";
+export type StudioOptions={selectPack:(id:string)=>void;changeCompanion:(name:"Mira"|"Arin")=>void;alternate:string;voice?:string};
+import { inspect, organizerIssue, organizerPacks, slots, type Pack } from "@/lib/organizer";
 import { type Task } from "@/lib/types";
 import { openVoice, command } from "@/lib/liveVoice";
-import { recognize } from "@/lib/voice/companion";
+import { useAppStore } from "@/store/useAppStore";
+import {
+  recognize,
+  voiceReply,
+  mouthTrack,
+  understandCompanion,
+  consentText,
+} from "@/lib/voice/companion";
 import { speechShapes, playbackShape } from "@/lib/articulation";
+import {CompanionSwitch,useSessionVoice} from "./CompanionSwitch";
 import { Companion } from "./Companion";
 import { Chats } from "./Chats";
 
 export function TaskTalk({
-  name,
+  studio,online,name:initialName,
   p,
   t,
   busy,
@@ -20,7 +33,7 @@ export function TaskTalk({
   upload,
   back,
 }: {
-  name: string;
+  studio?:StudioOptions;online:boolean;name: string;
   p: Pack;
   t: Task;
   busy: boolean;
@@ -30,6 +43,10 @@ export function TaskTalk({
   upload: (slot: ReturnType<typeof slots>[number], file: File) => Promise<void>;
   back: () => void;
 }) {
+  const ready = useAppStore((s) => s.liveApi);
+  const [name,setName]=useState(initialName);
+  const [cloud, setCloud] = useSessionVoice(ready);
+  const thinking = useRef<AbortController | null>(null);
   const [c, move] = useState<Cursor>({ index: 0 }),
     [text, write] = useState(""),
     [lines, log] = useState<string[]>([]),
@@ -40,6 +57,11 @@ export function TaskTalk({
     [error, tell] = useState(""),
     [reply, set] = useState({ text: "" });
   const { step, done, closed, field, slot, prompt } = stage(p, t, c);
+  const dark=useAppStore(s=>s.theme==="dark");
+  const [panel,show]=useState<"report"|"chat"|null>(null);
+  const check=inspect(p,t);
+  const issue=done&&!closed?organizerIssue(p,t):"";
+  useEffect(()=>{show(done||closed?"report":null)},[done,closed]);
   const mouth = useRef<import("@/lib/portrait").Articulation>({
       open: 0,
       round: 0,
@@ -66,6 +88,7 @@ export function TaskTalk({
     mic.current?.close();
     mic.current = null;
     request.current?.abort();
+    thinking.current?.abort();
     on(false);
     wait(false);
   }
@@ -114,21 +137,35 @@ export function TaskTalk({
         for (const part of reply.text.match(
           /[\s\S]{1,300}(?:\s|$)|[\s\S]{1,300}/g,
         ) || []) {
-          const res = await fetch("/local-speech", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              text: part,
-              lang: "en",
-              speaker: name === "Arin" ? "David" : "Zira",
-            }),
-            signal: controller.signal,
-          });
-          if (!res.ok) throw Error();
-          const data = await res.json();
-          if (controller.signal.aborted) return;
-          const cues = speechShapes(data.audio, data.cues),
+          let cues: number[][], a: HTMLAudioElement;
+          if (cloud) {
+            const url = await voiceReply(
+              part,
+              /[\u0900-\u097F]/.test(part) ? "hi" : "en",
+              name,
+              studio?.voice || "Zira",
+              controller.signal,
+            );
+            cues = await mouthTrack(url);
+            if (controller.signal.aborted) return;
+            a = new Audio(url);
+          } else {
+            const res = await fetch("/local-speech", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                text: part,
+                lang: "en",
+                speaker: name === "Arin" ? "David" : "Zira",
+              }),
+              signal: controller.signal,
+            });
+            if (!res.ok) throw Error();
+            const data = await res.json();
+            if (controller.signal.aborted) return;
+            cues = speechShapes(data.audio, data.cues);
             a = new Audio("data:audio/wav;base64," + data.audio);
+          }
           audio.current = a;
           await new Promise<void>((resolve, reject) => {
             a.onended = () => resolve();
@@ -162,7 +199,7 @@ export function TaskTalk({
     }
     void play();
     return stop;
-  }, [reply, muted]);
+  }, [reply, muted, cloud]);
   useEffect(() => {
     mic.current?.update(speaking, !working && !busy && !closed);
     if (closed) off();
@@ -173,9 +210,74 @@ export function TaskTalk({
     tell("");
     write("");
     log((old) => [...old, "You · " + v]);
-    const result = turn(p, t, c, v);
+    if (/^(?:(?:show|review|read)(?: my| the)? report|report|रिपोर्ट दिखाओ)[.!?]?$/i.test(v.trim())) {
+      move({...c,pending:false});
+      show("report");
+      answer(prompt);
+      return;
+    }
+    let input = v;
+    const local = turn(p, t, c, v);
+    // Keep every control command local. Only an active answer can be interpreted.
+    if (
+      cloud &&
+      field &&
+      !slot &&
+      !done &&
+      !/^(?:edit |change |correct |skip$|next$|continue$|submit\b|confirm\b|cancel$|आगे|छोड़ो)/i.test(
+        v.trim(),
+      ) &&
+      !field.choices?.includes(v.trim())
+    ) {
+      const ctrl = new AbortController();
+      thinking.current = ctrl;
+      wait(true);
+      try {
+        const ai = await understandCompanion(
+          name,
+          v,
+          p.id,
+          p.config.steps.indexOf(step),
+          c.index,
+          prompt,
+          ctrl.signal,
+        );
+        if (ctrl.signal.aborted) return;
+        if (ai.kind === "reply") {
+          answer(ai.message);
+          return;
+        }
+        // Never dispatch model-generated text as a control command.
+        if (field.type === "number" && /^[+-]?\d+(?:\.\d+)?$/.test(ai.value))
+          input = ai.value;
+        if (field.type === "choice" && field.choices?.includes(ai.value)) {
+          if (
+            /^(?:edit |change |correct |skip$|next$|submit|cancel|confirm)/i.test(
+              ai.value,
+            )
+          ) {
+            answer(prompt);
+            return;
+          }
+          input = ai.value;
+        }
+      } catch {
+        if (!ctrl.signal.aborted)
+          tell(
+            "Sarvam couldn't check this answer. Nothing changed. Retry or switch to local mode.",
+          );
+        return;
+      } finally {
+        if (thinking.current === ctrl) {
+          thinking.current = null;
+          wait(false);
+        }
+      }
+    }
+    const result = input === v ? local : turn(p, t, c, input);
     move(result.cursor);
     if (result.submit) {
+      if(issue||!online){answer(issue||"Refresh to reconnect before submitting.");return}
       await submit();
       return;
     }
@@ -213,7 +315,7 @@ export function TaskTalk({
           request.current = ctrl;
           const timer = setTimeout(() => ctrl.abort(), 25000);
           try {
-            const r = await recognize(blob, "auto", "en", false, ctrl.signal);
+            const r = await recognize(blob, "auto", "en", cloud, ctrl.signal);
             ctrl.signal.throwIfAborted();
             if (command(r.text) === "end") off();
             else if (r.text.trim()) handler.current(r.text);
@@ -224,7 +326,7 @@ export function TaskTalk({
           } finally {
             clearTimeout(timer);
             request.current = null;
-            wait(false);
+            if (!thinking.current) wait(false);
           }
         },
         off,
@@ -264,32 +366,65 @@ export function TaskTalk({
         ? []
         : [...(field.choices || []), ...(field.required ? [] : ["Skip"])];
   return (
-    <section className="taskTalk">
+    <section className={"studio checklistStudio"+(dark?" night":"")}>
+      <div className="checkBackdrop"><div className="sky"/><div className="ridge"/><div className="ridge near"/></div>
       <div className="orgActions">
-        <button disabled={busy} onClick={back}>
-          ← Task packs
+        {studio&&<Link href="/app">Home</Link>}
+        <button disabled={busy||working} onClick={back}>
+          {studio?.alternate||"← Task packs"}
         </button>
         <button onClick={() => mute(!muted)}>
           {muted ? "Enable voice" : "Mute voice"}
         </button>
+        {ready && !closed && (
+          <button
+            disabled={working || busy || live}
+            aria-pressed={cloud}
+            onClick={() => {
+              if (!cloud && !window.confirm(consentText)) return;
+              stop();
+              setCloud(!cloud);
+              tell("");
+            }}
+          >
+            {cloud ? "Sarvam on" : "Use Sarvam"}
+          </button>
+        )}
+        <ThemeSwitch/>
         <Chats name={name} topic={p.title} lines={lines} />
       </div>
-      <div className="talkIdentity">
+      <CompanionSwitch active={name} disabled={busy||working} onChange={next=>{
+        stop();
+        setName(next);studio?.changeCompanion(next);
+        move(old=>({...old,pending:false}));
+        if(c.pending)set({text:"Submission paused. Review the report before sending."});
+      }}/>
+      <div className="checkTitle">
+        <div><small>{p.synthetic?"Practice · ":""}{studio&&organizerPacks.length>1?<select aria-label="Assignment" value={p.id} disabled={busy||working} onChange={e=>studio.selectPack(e.target.value)}>{organizerPacks.map(row=><option key={row.id} value={row.id}>{row.title}</option>)}</select>:p.title}</small>
+        <h2>{closed?t.state:done?"Review report":step.title}</h2></div>
+        <button aria-pressed={panel==="chat"} onClick={()=>show(panel==="chat"?null:"chat")}>Chat</button>
+        <button aria-pressed={panel==="report"} onClick={()=>show(panel==="report"?null:"report")}>Report</button>
+      </div>
+      <div className="checkStage">
+        <div className="actor">
         <Companion
           name={name}
           mouth={mouth}
-          expression={speaking ? "speaking" : live ? "listening" : "rest"}
+          expression={
+            speaking
+              ? "speaking"
+              : working
+                ? "thinking"
+                : live
+                  ? "listening"
+                  : "rest"
+          }
         />
-        <div>
-          <small>
-            {p.synthetic ? "PRACTICE · " : ""}
-            {p.title}
-          </small>
-          <h2>
-            {name} · {closed ? t.state : done ? "Review report" : step.title}
-          </h2>
         </div>
-      </div>
+        <div className="checkSheet" hidden={!panel}>
+          <button className="dismiss" aria-label="Close panel" onClick={()=>show(null)}>×</button>
+          <div hidden={panel!=="chat"}>
+          <strong>Conversation</strong>
       <div role="log" className="talkLog">
         {lines.map((line, i) => (
           <p key={i} data-worker={line.startsWith("You ·")}>
@@ -298,6 +433,50 @@ export function TaskTalk({
         ))}
         <div ref={end} />
       </div>
+          </div>
+          <div hidden={panel!=="report"}>
+            <strong>Recorded answers and evidence</strong>
+            {!Object.keys(t.fields).length&&<p>Your answers will appear here.</p>}
+            {t.changeRequest&&!closed&&<p>Reviewer request · {t.changeRequest.note}</p>}
+        {p.config.steps
+          .flatMap((s) => s.fields)
+          .map(
+            (f) =>
+              t.fields[f.id] && (
+                <article key={f.id}>
+                  {f.label} · {String(t.fields[f.id].value)}{" "}
+                  {!closed && (
+                    <button
+                      disabled={busy || working}
+                      onClick={() => {show(null);void send("edit " + f.id)}}
+                    >
+                      Edit {f.label}
+                    </button>
+                  )}
+                  {slots(f).map((x) => {
+                    const e = t.evidence.find((y) => y.id === x.id);
+                    return (
+                      e &&
+                      (x.type === "audio" ? (
+                        <audio key={x.id} controls src={e.dataUrl} />
+                      ) : (
+                        <img key={x.id} alt={x.label} src={e.dataUrl} />
+                      ))
+                    );
+                  })}
+                </article>
+              ),
+          )}
+            {check.calculations.map(x=><article key={x.id}>{x.label} · {x.value??"Pending"} {x.unit}</article>)}
+            {check.alerts.map(a=><p key={a.ruleId}>For expert review · {a.reason}</p>)}
+            {issue&&<p role="alert">{issue}</p>}
+          </div>
+        </div>
+      </div>
+      <div className="checkDock">
+        <div className="checkCaption" role="status">{reply.text||prompt}</div>
+        {notice&&notice!==reply.text&&<p>{notice}</p>}
+        {!online&&!busy&&!closed&&<p>Draft only · Refresh to reconnect before submitting.</p>}
       {error && <p role="status">{error}</p>}
       {!closed && (
         <>
@@ -324,7 +503,7 @@ export function TaskTalk({
             {options.map((x) => (
               <button
                 key={x}
-                disabled={busy || working}
+                disabled={busy || working || (x!=="Cancel"&&done&&(!online||!!issue))}
                 onClick={() => void send(x)}
               >
                 {x}
@@ -347,7 +526,7 @@ export function TaskTalk({
             <input
               maxLength={1500}
               disabled={busy || working}
-              aria-label="Task message"
+              type="text" aria-label="Task message"
               placeholder={
                 working
                   ? "Listening…"
@@ -367,38 +546,7 @@ export function TaskTalk({
           </form>
         </>
       )}
-      <details>
-        <summary>Recorded answers and evidence</summary>
-        {p.config.steps
-          .flatMap((s) => s.fields)
-          .map(
-            (f) =>
-              t.fields[f.id] && (
-                <article key={f.id}>
-                  {f.label} · {String(t.fields[f.id].value)}{" "}
-                  {!closed && (
-                    <button
-                      disabled={busy}
-                      onClick={() => void send("edit " + f.id)}
-                    >
-                      Edit {f.label}
-                    </button>
-                  )}
-                  {slots(f).map((x) => {
-                    const e = t.evidence.find((y) => y.id === x.id);
-                    return (
-                      e &&
-                      (x.type === "audio" ? (
-                        <audio key={x.id} controls src={e.dataUrl} />
-                      ) : (
-                        <img key={x.id} alt={x.label} src={e.dataUrl} />
-                      ))
-                    );
-                  })}
-                </article>
-              ),
-          )}
-      </details>
+      </div>
     </section>
   );
 }

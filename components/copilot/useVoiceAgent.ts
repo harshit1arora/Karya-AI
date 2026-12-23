@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAppStore } from "@/store/useAppStore";
-import { getField, getStep } from "@/lib/taskpack";
+import { detectEscalation } from "@/lib/nlu";
+import { TASK_PACK, getField, getStep } from "@/lib/taskpack";
 import { requirements } from "@/lib/step-requirements";
 import { STEP_PROMPTS } from "@/lib/i18n";
 import { uid, nowISO } from "@/lib/utils";
 import { MicError, MicRecorder, VoicePlayer, speakWithDevice, synthesize, transcribe, understandTurn } from "@/lib/voice/client";
-import { isWait, splitForSpeech } from "@/lib/voice/phrases";
+import { isWait, quickIntent, questionOrNegatedControl, splitForSpeech } from "@/lib/voice/phrases";
 import type { OrbState } from "./VoiceOrb";
 import type { LangCode, Task } from "@/lib/types";
 
@@ -163,13 +164,13 @@ export function useVoiceAgent(opts: { taskId: string; lang: LangCode; liveApi: b
           const outs = chunks.map((c) => synthesize(c, l, sourceLang));
           void Promise.all(outs).then((all) => {
             const spoken = all.map((o) => o.text).join(" ");
-            if (messageId && spoken && spoken !== text && sourceLang !== l) useAppStore.getState().patchMessage(taskId, messageId, spoken, l);
+            if (all.every(o=>o.src) && messageId && spoken && spoken !== text && sourceLang !== l) useAppStore.getState().patchMessage(taskId, messageId, spoken, l);
           });
           for (let i = 0; i < outs.length; i++) {
             const out = await outs[i];
             if (my !== session.current) return "stopped";
             if (i === 0) setMetrics((m) => ({ ...m, ttsMs: out.latencyMs }));
-            const r = out.src ? await getPlayer().play(out.src) : (await speakWithDevice(out.text, l)) ? "ended" : "error";
+            const r = out.src ? await getPlayer().play(out.src) : (await speakWithDevice(out.text, sourceLang)) ? "ended" : "error";
             if (r === "stopped") {
               result = "stopped";
               break;
@@ -177,7 +178,7 @@ export function useVoiceAgent(opts: { taskId: string; lang: LangCode; liveApi: b
             if (r === "error") result = "error";
           }
         } else {
-          result = (await speakWithDevice(text, l)) ? "ended" : "error";
+          result = (await speakWithDevice(text, sourceLang)) ? "ended" : "error";
         }
       } finally {
         if (my === session.current && stateRef.current === "speaking") setState("ready");
@@ -199,21 +200,28 @@ export function useVoiceAgent(opts: { taskId: string; lang: LangCode; liveApi: b
       const hi = rl === "hi-IN";
       const stepId = t.currentStepId;
       setHeard(transcript);
-      if (isWait(transcript)) {
+      const owner=session.current;
+      const authority=detectEscalation(transcript,TASK_PACK.escalationTriggers).isEscalation;
+      const quick=quickIntent(transcript);
+      if (!authority && isWait(transcript)) {
         return { text: hi ? "ठीक है, मैं रुकता हूँ। तैयार हों तो माइक दबाइए।" : "Okay, I'll wait. Tap the mic when you're ready.", pause: true };
       }
       setState("processing");
       setStatus(hi ? "समझ रहा हूँ…" : "Understanding…");
 
-      const u = liveApi && !meta.simulated
+      const u = !authority && !quick && liveApi && !meta.simulated
         ? await understandTurn({ transcript, lang: l, stepId, pending: pendingRef.current, missing: missingLabels(t, stepId, l) })
         : null;
+      if (owner!==session.current) return null;
+      const intent = authority || u?.escalation ? "authority" : quick ??
+        (questionOrNegatedControl(transcript) ? "question" :
+          u && ["confirm_yes","confirm_no","next_step"].includes(u.intent) ? "other" : u?.intent);
       if (u) setMetrics((m) => ({ ...m, understandMs: u.latencyMs, engine: u.engine, sttMs: meta.sttMs ?? m.sttMs }));
       else setMetrics((m) => ({ ...m, understandMs: undefined, engine: "rules (offline)", sttMs: meta.sttMs ?? m.sttMs }));
 
       const pend = pendingRef.current;
 
-      if (u?.intent === "confirm_yes" && pend.length) {
+      if (intent === "confirm_yes" && pend.length) {
         for (const p of pend) store.confirmField(taskId, p.fieldId);
         setPending([]);
         const left = missingLabels(task()!, stepId, l);
@@ -228,7 +236,7 @@ export function useVoiceAgent(opts: { taskId: string; lang: LangCode; liveApi: b
         return { text, messageId: store.addExchange(taskId, transcript, text, { kind: "info", simulated: meta.simulated }) };
       }
 
-      if (u?.intent === "confirm_no" && pend.length) {
+      if (intent === "confirm_no" && pend.length) {
         for (const p of pend) store.rejectField(taskId, p.fieldId);
         setPending([]);
         const text = hi
@@ -237,7 +245,7 @@ export function useVoiceAgent(opts: { taskId: string; lang: LangCode; liveApi: b
         return { text, messageId: store.addExchange(taskId, transcript, text, { kind: "prompt", simulated: meta.simulated }) };
       }
 
-      if ((u?.intent === "confirm_yes" || u?.intent === "confirm_no") && !pend.length && !u.values.length) {
+      if ((intent === "confirm_yes" || intent === "confirm_no") && !pend.length) {
         // a bare "haan / theek hai" with nothing waiting for confirmation
         const left = missingLabels(t, stepId, l);
         const text = left.length
@@ -250,13 +258,13 @@ export function useVoiceAgent(opts: { taskId: string; lang: LangCode; liveApi: b
         return { text, messageId: store.addExchange(taskId, transcript, text, { kind: "info" }) };
       }
 
-      if (u?.intent === "repeat") {
+      if (intent === "repeat") {
         const last = [...t.messages].reverse().find((m) => m.role === "copilot" && m.stepId === stepId);
         const text = last?.text ?? (hi ? STEP_PROMPTS[stepId]?.hi : STEP_PROMPTS[stepId]?.en) ?? "";
         return { text };
       }
 
-      if (u?.intent === "next_step") {
+      if (intent === "next_step") {
         if (pend.length) {
           const text = hi ? "पहले पिछला मान पुष्टि करें: हाँ या नहीं?" : "Please confirm the last value first: yes or no?";
           return { text, messageId: store.addExchange(taskId, transcript, text, { kind: "confirmation" }) };
@@ -270,18 +278,18 @@ export function useVoiceAgent(opts: { taskId: string; lang: LangCode; liveApi: b
         return { text, messageId: store.addExchange(taskId, transcript, text, { kind: "warning" }) };
       }
 
-      if (u?.intent === "question" && !u.values.length) {
+      if (intent === "question") {
         const step = getStep(stepId);
         const left = missingLabels(t, stepId, l);
         const text =
-          u.answer ||
+          u?.answer ||
           (hi
             ? `इस चरण में: ${step?.instructionHi ?? ""}${left.length ? ` बाकी है: ${left.join(", ")}।` : ""}`
             : `In this step: ${step?.instruction ?? ""}${left.length ? ` Still needed: ${left.join(", ")}.` : ""}`);
         return { text, messageId: store.addExchange(taskId, transcript, text, { kind: "info" }) };
       }
 
-      if (u && u.intent === "other" && !u.values.length && !u.escalation) {
+      if (intent === "other" && !u?.values.length) {
         const left = missingLabels(t, stepId, l);
         const text = hi
           ? `मैंने सुना: "${transcript}"। इसमें कोई रीडिंग नहीं मिली।${left.length ? ` कृपया बताइए: ${left.join(", ")}।` : ""}`
@@ -347,6 +355,7 @@ export function useVoiceAgent(opts: { taskId: string; lang: LangCode; liveApi: b
       // labelled demo pipeline (no key): use the scripted utterance for this step
       setState("processing");
       await new Promise((r) => setTimeout(r, 500));
+      if (my!==session.current) return "stop";
       const line = DEMO_LINES[t.currentStepId];
       if (!line) {
         setState("unclear");
@@ -361,6 +370,7 @@ export function useVoiceAgent(opts: { taskId: string; lang: LangCode; liveApi: b
     try {
       await getMic().open();
     } catch (e) {
+      if (my!==session.current) return "stop";
       const kind = e instanceof MicError ? e.kind : "unsupported";
       setState("interrupted");
       const msgs: Record<string, string> = {
@@ -408,6 +418,7 @@ export function useVoiceAgent(opts: { taskId: string; lang: LangCode; liveApi: b
       const text = hi ? "माफ़ कीजिए, साफ़ समझ नहीं आया। कृपया दोबारा बोलिए।" : "Sorry, I couldn't make that out. Please say it again.";
       setStatus(text);
       await speak(text, replyLangOf(l));
+      if (my!==session.current) return "stop";
       unclear.current++;
       if (unclear.current >= 2) {
         unclear.current = 0;
@@ -433,6 +444,7 @@ export function useVoiceAgent(opts: { taskId: string; lang: LangCode; liveApi: b
     }
     if (out.text) {
       const r = await speak(out.text, replyLangOf(l), out.messageId);
+      if (my!==session.current) return "stop";
       if (r === "stopped") {
         if (bargeIn.current) {
           bargeIn.current = false;
@@ -457,8 +469,8 @@ export function useVoiceAgent(opts: { taskId: string; lang: LangCode; liveApi: b
         if (r === "continue" && !handsFreeRef.current) break;
       }
     } finally {
-      running.current = false;
       if (my === session.current) {
+        running.current = false;
         if (!handsFreeRef.current) mic.current?.close();
         if (stateRef.current === "listening" || stateRef.current === "processing") setState("ready");
       }
@@ -513,6 +525,7 @@ export function useVoiceAgent(opts: { taskId: string; lang: LangCode; liveApi: b
       const out = await handleTranscript(text.trim(), { typed: true });
       if (my !== session.current || !out) return;
       if (out.text) await speak(out.text, replyLangOf(langRef.current), out.messageId);
+      if (my!==session.current) return;
       if (out.pause || out.advanced) {
         if (my === session.current && stateRef.current !== "speaking") setState("ready");
         mic.current?.close();
@@ -554,7 +567,9 @@ export function useVoiceAgent(opts: { taskId: string; lang: LangCode; liveApi: b
       session.current++;
       mic.current?.cancel();
       running.current = false;
+      const owner=session.current;
       const r = await speak(text, rl, id);
+      if (owner!==session.current) return;
       if ((opts2.listenAfter || handsFreeRef.current) && r !== "error") void loop();
     },
     [loop, speak, taskId],

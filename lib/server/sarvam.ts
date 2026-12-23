@@ -12,6 +12,7 @@ export const MODELS = {
   stt: "saaras:v4",
   tts: "bulbul:v3",
   llm: "sarvam-105b",
+  conversation:"sarvam-105b-conversations",
   translate: "sarvam-translate:v1",
 } as const;
 
@@ -85,7 +86,7 @@ export interface SttOut {
   requestId?: string;
 }
 
-const EXT: Record<string, string> = {
+export const EXT: Record<string, string> = {
   "audio/webm": "webm",
   "audio/ogg": "ogg",
   "audio/mp4": "m4a",
@@ -171,7 +172,8 @@ export async function translate(text: string, source: string, target: string): P
   );
   const j = await readJson(res);
   if (!res.ok) throw new SarvamError(res.status, j, providerMessage(j) || "Translation failed");
-  const out = String(j.translated_text ?? "").trim() || text;
+  const out = typeof j.translated_text==="string" ? j.translated_text.trim() : "";
+  if (!out) throw new Error("Empty translation");
   if (translateCache.size > 500) translateCache.clear();
   translateCache.set(key, out);
   return out;
@@ -179,14 +181,15 @@ export async function translate(text: string, source: string, target: string): P
 
 // ---- Chat (structured JSON) ----------------------------------------------
 
-export async function chatJson<T>(system: string, user: string, opts: { maxTokens?: number; timeoutMs?: number } = {}): Promise<T> {
+export async function chatJson<T>(system: string, user: string, opts: { maxTokens?: number; timeoutMs?: number; conversation?:boolean } = {}): Promise<T> {
   const res = await call(
     "/v1/chat/completions",
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: MODELS.llm,
+        model: opts.conversation ? MODELS.conversation : MODELS.llm,
+        ...(opts.conversation?{response_format:{type:"json_object"}}:{}),
         // null disables the model's long hidden reasoning: ~0.3 s instead of several seconds
         reasoning_effort: null,
         temperature: 0,

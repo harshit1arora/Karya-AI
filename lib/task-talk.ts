@@ -8,6 +8,7 @@ import {
 } from "./organizer";
 import type { Task } from "./types";
 import { command } from "./liveVoice";
+import { questionOrNegatedControl } from "./voice/phrases";
 export type Cursor = { index: number; pending?: boolean };
 export function stage(p: Pack, t: Task, c: Cursor) {
   const step = p.config.steps.find((s) => s.id === t.currentStepId)!;
@@ -78,6 +79,7 @@ export function turn(
     message,
   });
   if (closed || !value) return stay();
+  if (questionOrNegatedControl(raw) && (done || !field || field.type !== "text")) return stay("Please state the answer or command directly.");
   const edit = a.match(/^(?:change|edit|correct) (.+)$/);
   if (edit) {
     const matches = p.config.steps

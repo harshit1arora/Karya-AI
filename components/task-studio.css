@@ -1,0 +1,31 @@
+
+.checklistStudio *{box-sizing:border-box}
+.checkBackdrop{position:absolute;inset:0;overflow:hidden;z-index:-1;pointer-events:none}
+.studio.checklistStudio{box-sizing:border-box;padding:clamp(8px,2vh,22px) 3vw max(10px,env(safe-area-inset-bottom));gap:10px;overflow-y:auto;overflow-x:hidden}
+.checklistStudio .orgActions,.checkTitle,.checkStage,.checkDock{display:flex;align-items:center;justify-content:center;gap:8px}
+.checklistStudio .orgActions{flex-wrap:wrap}
+.checklistStudio .orgActions>a,.checklistStudio .orgActions button,.checkTitle button,.checkSheet button{background:var(--fog);color:inherit;border:1px solid var(--rule);border-radius:32px;padding:8px 14px;font-size:14px;text-decoration:none;min-height:38px}
+.checklistStudio button[aria-pressed=true],.checklistStudio .checkDock button:not(:disabled){background:#ffe600;color:#222}
+.checklistStudio>.companionSwitch{align-self:center;position:static;transform:none}
+.checkTitle,.checkDock{width:min(100%,760px);margin-inline:auto}
+.checkTitle>div{flex:1}
+.checkTitle h2{font-size:clamp(17px,2vw,24px);font-weight:700;margin:0;line-height:1.2}
+.checkStage{flex:1 1 0;height:0;min-height:175px;position:relative;align-items:stretch;width:min(100%,1100px);margin:auto}
+.checkStage .actor{flex:1;position:relative;overflow:hidden}
+.checkStage .actor canvas{height:100%;width:100%;object-fit:contain;top:0}
+.checkSheet{width:min(45%,420px);overflow:auto;overflow-wrap:anywhere;border-radius:22px;padding:18px;background:var(--fog);border:1px solid var(--rule);backdrop-filter:blur(20px)}
+.checkSheet .dismiss{float:right;position:sticky;top:0}
+.checkSheet article,.checkSheet p{padding:12px 0;border-bottom:1px solid var(--rule)}
+.checkSheet article button{display:block;margin-top:6px}
+.checkSheet img,.checkSheet audio{width:100%;max-height:180px;object-fit:contain;margin-top:10px}
+.checkDock{flex-direction:column;text-align:center}
+.checkDock p{margin:0;font-size:14px}
+.checkCaption,.checkDock .orgFile{background:var(--fog);border-radius:18px;padding:10px 18px;font-weight:550;max-height:16vh;overflow:auto;max-width:100%;overflow-wrap:anywhere}
+.checkDock .orgFile input{display:block;max-width:100%;margin:6px auto}
+.checkDock form{display:flex;gap:8px;align-items:center}
+@media(max-width:700px){
+.studio.checklistStudio{gap:6px;font-size:14px}
+.checklistStudio .orgActions button,.checklistStudio .orgActions>a,.checkTitle button{font-size:12px;padding:6px 10px}
+.checkSheet{position:absolute;inset:0;width:100%}
+.checklistStudio .orgActions{gap:4px}
+}

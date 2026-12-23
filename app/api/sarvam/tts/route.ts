@@ -26,7 +26,7 @@ export async function POST(req: Request) {
   const user = await currentWorker();
   if (!user)
     return NextResponse.json({ error: "Login required" }, { status: 401 });
-  if (!allowed("speech:" + user.id, 60))
+  if (!allowed("sarvam/tts:" + user.id, 180))
     return new Response(null, { status: 429 });
   if (tooLarge(req, 24000)) return new Response(null, { status: 413 });
   const t0 = Date.now();
@@ -77,7 +77,7 @@ export async function POST(req: Request) {
     let translateMs = 0;
     if (source !== lang) {
       const t1 = Date.now();
-      text = await translate(original, source, lang).catch(() => original);
+      text = await translate(original, source, lang);
       translateMs = Date.now() - t1;
     }
     const audioBase64 = await textToSpeech(

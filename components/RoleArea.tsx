@@ -16,8 +16,11 @@ export function RoleArea({
   profile,
   path,
   callNumber,
-  reviewer,
+  reviewer, openChecklist,companion,onSwitch,
 }: {
+  openChecklist?:()=>void;
+  companion?:Profile["character"];
+  onSwitch?:(name:"Mira"|"Arin")=>void;
   name: string;
   profile: Profile;
   path: string;
@@ -87,8 +90,8 @@ export function RoleArea({
   if (job.key === "clinic")
     return (
       <Doctor
-        reviewer={reviewer}
-        profile={profile}
+        reviewer={reviewer} openChecklist={openChecklist} onSwitch={onSwitch}
+        profile={companion?{...profile,character:companion}:profile}
         task={task}
         save={save}
         error={error}

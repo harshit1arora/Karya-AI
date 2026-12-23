@@ -412,7 +412,7 @@ export function synthesize(text: string, lang: string, sourceLang: string): Prom
       const j = (await res.json().catch(() => ({}))) as { text?: string; audioBase64?: string; mime?: string };
       if (!res.ok || !j.audioBase64) {
         speechCache.delete(key);
-        return { text: j.text ?? text, latencyMs: Math.round(performance.now() - t0) };
+        return { text, latencyMs: Math.round(performance.now() - t0) };
       }
       return { text: j.text ?? text, src: `data:${j.mime ?? "audio/mpeg"};base64,${j.audioBase64}`, latencyMs: Math.round(performance.now() - t0) };
     })

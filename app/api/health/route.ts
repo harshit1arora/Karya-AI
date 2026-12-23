@@ -12,6 +12,7 @@ export async function GET() {
     sttModel: MODELS.stt,
     ttsModel: MODELS.tts,
     llmModel: MODELS.llm,
+    companionModel: MODELS.conversation,
     translateModel: MODELS.translate,
     note: key
       ? "Sarvam credentials detected server-side. Live speech, understanding and voice are used."

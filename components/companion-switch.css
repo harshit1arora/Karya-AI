@@ -1,0 +1,60 @@
+.companionSwitch {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  padding: 4px;
+  border: 1px solid var(--rule, var(--line-strong));
+  border-radius: 40px;
+  background: var(--glass, var(--surface));
+  gap: 3px;
+}
+body .companionSwitch button,
+body .studio header .companionSwitch button:first-child {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  border-radius: 30px;
+  min-height: 42px;
+  padding: 4px 14px 4px 5px;
+  font-weight: 650;
+  font-size: 15px;
+  color: inherit;
+}
+body .companionSwitch button[aria-pressed="true"] {
+  background: #ffe600;
+  color: #202024;
+}
+body .companionSwitch img {
+  width: 32px;
+  height: 32px;
+  background: #ede8dd;
+  border-radius: 50%;
+  object-fit: cover;
+  margin: 0;
+}
+body .companionSwitch button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+@media (max-width: 720px) {
+  body .studio header {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px 12px;
+    padding: 8px 6px 0;
+  }
+  body .studio header > div {
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+  body .companionSwitch button,
+  body .studio header .companionSwitch button:first-child {
+    font-size: 14px;
+    min-height: 36px;
+    padding: 3px 11px 3px 4px;
+  }
+  body .companionSwitch img {
+    width: 28px;
+    height: 28px;
+  }
+}

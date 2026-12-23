@@ -353,7 +353,8 @@ export function detectEscalation(
   const t = text.toLowerCase();
   const all = [...triggers.map((x) => x.toLowerCase()), ...EXTRA_ESCALATION];
   const question = looksLikeQuestion(t);
-  const hit = all.find((p) => (t.includes(p) && (!BARE_TRIGGERS.has(p) || question)));
+  const operation = t.match(/\b(?:can|should|may|could) (?:i|we) (?:stop|start|restart|run|operate|switch off) (?:the |this |my )?(?:motor|machine|pump|equipment)\b/);
+  const hit = operation?.[0] || all.find((p) => (t.includes(p) && (!BARE_TRIGGERS.has(p) || question)));
   if (!hit) {
     return { isEscalation: false, phrase: "", qualification: "", reason: "" };
   }

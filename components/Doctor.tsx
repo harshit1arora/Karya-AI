@@ -4,7 +4,6 @@ import {Chats} from "./Chats";
 import Link from "next/link";
 import { useAppStore } from "@/store/useAppStore";
 import {
-  AudioLines,
   ClipboardList,
   Moon,
   Sun,
@@ -20,6 +19,7 @@ import {
   X,
   Maximize,
 } from "lucide-react";
+import {CompanionSwitch,useSessionVoice} from "./CompanionSwitch";
 import { Companion } from "./Companion";
 import { PhotoProof } from "./PhotoProof";
 import { comparePhoto, photoIssue, type Mark } from "@/lib/photo-review";
@@ -54,7 +54,7 @@ import {
   reportSpeech,
   revision,
 } from "@/lib/report-voice";
-import { recognize, voiceReply, mouthTrack } from "@/lib/voice/companion";
+import { recognize, voiceReply, mouthTrack,understandCompanion,consentText } from "@/lib/voice/companion";
 import {
   regions,
   regional,
@@ -67,6 +67,7 @@ import {
 import indic from "@/lib/indic.json";
 
 export function Doctor({
+  openChecklist,onSwitch,
   reviewer,
   profile,
   task,
@@ -74,11 +75,14 @@ export function Doctor({
   error,
 }: {
   reviewer?: boolean;
+  openChecklist?:()=>void;
+  onSwitch?:(name:"Mira"|"Arin")=>void;
   profile: Profile;
   task?: Task;
   save: (t: Task, requireDraft?: boolean) => Promise<void>;
   error: string;
 }) {
+  const [character,setCharacter]=useState(profile.character);
   const history=useRef<string[]>([]);
   const dialog = useRef<HTMLDialogElement>(null);
   const [saving, setSaving] = useState(false);
@@ -155,7 +159,7 @@ export function Doctor({
         ? "conflict"
         : promptFor(i, brief)));
   const cloudReady = useAppStore((s) => s.liveApi);
-  const [cloud, setCloud] = useState(false);
+  const [cloud, setCloud] = useSessionVoice(cloudReady);
   const [live, setLive] = useState(false),
     [available, availableOn] = useState(false),
     [language, choose] = useState<Language>("auto"),
@@ -284,6 +288,23 @@ export function Doctor({
       tell("Allow microphone access in Chrome or Edge, or type your note.");
     } finally {
       if (n === generation.current) wait(false);
+    }
+  }
+  async function converse(input:string,result:Line|null,signal:AbortSignal){
+    // The clinician boundary, identifier screen and pending confirmations always win.
+    if(!cloud||region.current||i<0||i>3||clip||photo||(result&&!["uncertain","guide","who"].includes(result)))return false;
+    try{
+      const ai=await understandCompanion(character,input,"doctor",i,i,caption,signal);
+      if(signal.aborted||!alive.current)return true;
+      if(ai.kind==="reply"){
+        if(selection==="auto")dialect.current=ai.language;
+        void say("guide",false,"","",t,i,ai.message);
+        return true;
+      }
+      return false;
+    }catch{
+      if(!signal.aborted)tell("Sarvam could not check that turn. Retry or switch to local mode. No note was added.");
+      return true;
     }
   }
   async function liveTurn(blob: Blob) {
@@ -474,6 +495,7 @@ export function Doctor({
       const replacement = clip && text ? correction(words) : "";
       const observation = replacement || words;
       const result = responseFor(observation, t, i, !!photo);
+      if(await converse(observation,result,controller.signal)||n!==generation.current)return;
       if (result) {
         if (result !== "privacy") setHeard(words);
         answer(result, words);
@@ -575,7 +597,7 @@ export function Doctor({
       step,
       input,
       pendingNote || (key === "confirm" ? text : ""),
-      profile.character,
+      character,
     );
     if (explanation) {
       phrase.text = explanation;
@@ -587,7 +609,7 @@ export function Doctor({
         ? promptIn(locale, key, pendingNote || text)
         : undefined;
     if (locale) phrase.topic = undefined;
-    history.current.push(profile.character+" · "+(localized||phrase.text));
+    history.current.push(character+" · "+(localized||phrase.text));
     if (local || cloud || locale) setDynamic(localized || phrase.text);
     if (talkingUser.current || (muted && !force)) return;
     const voice =
@@ -636,7 +658,7 @@ export function Doctor({
         audio = await voiceReply(
           phrase.text,
           lang,
-          profile.character,
+          character,
           profile.voice,
           request.signal,
         );
@@ -769,7 +791,7 @@ export function Doctor({
         m.stream.getTracks().forEach((track) => track.stop());
       }
     };
-  }, [profile.character, profile.voice]);
+  }, []);
   function explainDecision() {
     const hi = dialect.current !== "en";
     if (!request) {
@@ -935,6 +957,15 @@ export function Doctor({
       }
     }
     const result = responseFor(text, t, i, !!photo);
+    if(cloud&&!voiceConfirmed&&!clip&&!photo){
+      const ctrl=new AbortController();
+      pending.current=ctrl;wait(true);
+      try{
+        if(await converse(text,result,ctrl.signal)||ctrl.signal.aborted)return;
+      }finally{
+        if(pending.current===ctrl){pending.current=null;wait(false)}
+      }
+    }
     if (result) {
       setRetrySave(false);
       write("");
@@ -1297,7 +1328,7 @@ export function Doctor({
         : preparing
           ? "Preparing reply"
           : speaking
-            ? profile.character + " is speaking"
+            ? character + " is speaking"
             : live
               ? "Listening"
               : muted
@@ -1358,10 +1389,12 @@ export function Doctor({
       <div className="ridge" />
       <div className="ridge near" />
       <header>
-        <b>
-          <AudioLines />
-          {profile.character}
-        </b>
+        <CompanionSwitch active={character} disabled={locked} onChange={next=>{
+          stop();
+          permission.current=null;
+          setCharacter(next);onSwitch?.(next);
+          tell("");
+        }}/>
         <div>
           <button
             disabled={locked}
@@ -1412,8 +1445,8 @@ export function Doctor({
               <NotebookText />
             </Link>
           )}
-          <Chats name={profile.character} topic="Case notes" lines={history.current}/>
-          <Link href="/app/organizer" title="Task packs" aria-label="Task packs"><ClipboardList /></Link>
+          <Chats name={character} topic="Case notes" lines={history.current}/>
+          {openChecklist?<button disabled={locked} title="Organizer checklist" aria-label="Organizer checklist" onClick={()=>{if(!draft||window.confirm("Leave this unconfirmed note? Confirmed notes are saved."))openChecklist()}}><ClipboardList/></button>:<Link href="/app/copilot" title="Organizer checklist" aria-label="Organizer checklist"><ClipboardList /></Link>}
           <Link href="/app/profile" aria-label="Profile">
             <UserRound />
           </Link>
@@ -1429,11 +1462,12 @@ export function Doctor({
               if (
                 !cloud &&
                 !window.confirm(
-                  "Use Sarvam for this visit? Each spoken turn and reply, including report readbacks, will be sent to Sarvam. Use fictional cases only.",
+                  consentText,
                 )
               )
                 return;
               stop();
+              if(!cloud){choose("auto");selectLanguage("auto");activate()}
               setCloud(!cloud);
               tell("");
             }}
@@ -1508,7 +1542,7 @@ export function Doctor({
         <div className="figure">
           <div className="aura" aria-hidden="true" />
           <Companion
-            name={profile.character}
+            name={character}
             mouth={mouth}
             expression={expression}
           />
@@ -1755,7 +1789,7 @@ export function Doctor({
                       ? regional[activeRegion][14]
                       : clip
                         ? "Check your transcript"
-                        : "Ask " + profile.character + " or type a note…"
+                        : "Ask " + character + " or type a note…"
               }
               value={text}
               onChange={(e) => {

@@ -47,8 +47,9 @@ const WAIT = [
 
 /** "ek minute ruko" — the worker needs a moment; the copilot should pause, not answer. */
 export function isWait(text: string): boolean {
-  const n = norm(text).split(" ").filter(Boolean).length;
-  return n > 0 && n <= 5 && !/\d/.test(text) && matchesWhole(text, WAIT);
+  if (/[?？]/.test(text)) return false;
+  const request = norm(text).replace(/^please | please$/g,"");
+  return WAIT.some(w => norm(w) === request) || /^(ek minute ruko|एक मिनट रुको|बस करो|stop listening)$/.test(request);
 }
 
 function norm(text: string): string {
@@ -60,30 +61,23 @@ function norm(text: string): string {
     .trim();
 }
 
-function matchesWhole(text: string, list: string[]): boolean {
-  const t = ` ${norm(text)} `;
-  return list.some((p) => t.includes(` ${norm(p)} `));
+export function questionOrNegatedControl(text:string) {
+  const t=norm(text);
+  return /[?？]/.test(text) || /^(is|are|can|should|could|do|did|does|kya|क्या) /.test(t)
+    || (/(?:^| )(?:not|never|don t|dont|no|nahi|nahin|mat|नहीं|मत)(?: |$)/.test(t)
+      && /(?:^| )(?:done|next|continue|confirm|yes|ready|आगे|अगला|हो गया|aage|ho gaya)(?: |$)/.test(t));
 }
 
-function wordCount(text: string): number {
-  return norm(text).split(" ").filter(Boolean).length;
-}
-
-/**
- * Short-utterance intent check. Only applies to short replies (≤ 6 words)
- * so that "haan, temperature 87 hai" is treated as a new observation.
- */
 export function quickIntent(text: string): VoiceIntent | null {
-  const n = wordCount(text);
-  if (!n || n > 6) return null;
-  if (/\d/.test(text)) return null;
-  // "ठीक है, आगे बढ़ो" is a request to move on, not a yes: check next/repeat first
-  if (matchesWhole(text, NEXT)) return "next_step";
-  if (matchesWhole(text, REPEAT)) return "repeat";
-  const no = matchesWhole(text, NO);
-  const yes = matchesWhole(text, YES);
-  if (no && !yes) return "confirm_no";
-  if (yes && !no) return "confirm_yes";
+  const t = norm(text);
+  if (!t || questionOrNegatedControl(text)) return null;
+  if (/^(?:no|nahi|nahin|नहीं|नही) \p{N}+(?: \p{N}+)? (?:galat|wrong|incorrect|गलत)(?: hai| है)?$/u.test(t)) return "confirm_no";
+  const exact = (phrases:string[]) => phrases.some(p=>norm(p)===t);
+  if (exact(NO) || /^(?:(?:no|nahi|nahin|नहीं|नही|[\p{N}]+) )?(?:is )?(?:wrong|incorrect|galat|गलत|not correct)(?: hai| है)?$/u.test(t)) return "confirm_no";
+  if (exact(YES) || /^(yes please|yes correct|haan ji|haan sahi hai|जी सही है|that's right|yes that s right|that s right|हाँ सही है)$/.test(t)) return "confirm_yes";
+  const request = t.replace(/^(?:okay|ok|ठीक है|please) | please$/g,"");
+  if (NEXT.some(p=>norm(p)===request)) return "next_step";
+  if (exact(REPEAT)) return "repeat";
   return null;
 }
 
@@ -144,7 +138,7 @@ export function splitForSpeech(text: string): string[] {
   for (const p of pieces) {
     const prev = out[out.length - 1];
     // keep the first chunk short (fast start); merge tiny fragments after it
-    if (prev && out.length > 1 && prev.length + p.length < 110) out[out.length - 1] = `${prev} ${p}`;
+    if (prev && out.length > 1 && prev.length + p.length < 220) out[out.length - 1] = `${prev} ${p}`;
     else if (prev && prev.length < 18 && prev.length + p.length < 70) out[out.length - 1] = `${prev} ${p}`;
     else out.push(p);
   }

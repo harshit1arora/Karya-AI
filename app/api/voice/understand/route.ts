@@ -12,7 +12,7 @@ export const maxDuration = 30;
 export async function POST(req: Request) {
   const user=await currentWorker();
   if (!user) return NextResponse.json({ error: "Login required" }, { status: 401 });
-  if (!allowed("speech:"+user.id,60))return new Response(null,{status:429});
+  if (!allowed("voice/understand:"+user.id,60))return new Response(null,{status:429});
   if (tooLarge(req,24000))return new Response(null,{status:413});
   const t0 = Date.now();
   let body: { transcript?: string; lang?: string; stepId?: string; pending?: Array<{ fieldId: string; value: string | number; unit?: string }>; missing?: string[] };

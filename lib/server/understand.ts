@@ -1,8 +1,9 @@
 import "server-only";
+import { quoteIsGrounded, quotedNumber } from "../voice/grounding";
 
 import { TASK_PACK, getField, getStep } from "@/lib/taskpack";
-import { detectEscalation, extract, normalizeDigits, qualificationFor, wordsToNumbers } from "@/lib/nlu";
-import { quickIntent, type VoiceIntent } from "@/lib/voice/phrases";
+import { detectEscalation, extract, qualificationFor } from "@/lib/nlu";
+import { questionOrNegatedControl, quickIntent, type VoiceIntent } from "@/lib/voice/phrases";
 import type { ExtractedValue, FieldSpec } from "@/lib/types";
 import { chatJson, sarvamKey } from "./sarvam";
 
@@ -56,91 +57,58 @@ const INTENTS: VoiceIntent[] = ["observation", "confirm_yes", "confirm_no", "que
 
 // ---- grounding helpers -----------------------------------------------------
 
-function plain(text: string): string {
-  return wordsToNumbers(normalizeDigits(text))
-    .toLowerCase()
-    .normalize("NFC")
-    .replace(/[,!?।"'“”‘’()]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function alnum(text: string): string {
-  return normalizeDigits(text).toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-}
-
-function quoteIsGrounded(quote: string, transcript: string): boolean {
-  const q = plain(quote);
-  const t = plain(transcript);
-  if (!q) return false;
-  if (t.includes(q)) return true;
-  if (alnum(transcript).includes(alnum(quote))) return true;
-  const qTokens = q.split(" ").filter(Boolean);
-  const tTokens = new Set(t.split(" "));
-  const hits = qTokens.filter((w) => tTokens.has(w)).length;
-  return qTokens.length > 0 && hits / qTokens.length >= 0.75;
-}
-
-function numbersIn(text: string): number[] {
-  const t = plain(text);
-  return (t.match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
-}
-
 function sameValue(a: string | number, b: string | number): boolean {
   if (typeof a === "number" || typeof b === "number") {
     const x = Number(a);
     const y = Number(b);
     return Number.isFinite(x) && Number.isFinite(y) && Math.abs(x - y) < 1e-6;
   }
-  return alnum(String(a)) === alnum(String(b));
+  return String(a).normalize("NFC").toLowerCase() === String(b).normalize("NFC").toLowerCase();
 }
 
 /** Validate one model value against the schema and the transcript. */
-function validate(v: LlmValue, transcript: string): { value: ExtractedValue; strong: boolean } | null {
+function validate(v: LlmValue, transcript: string): { value: ExtractedValue } | null {
   const spec: FieldSpec | undefined = v.field ? getField(v.field) : undefined;
   if (!spec || spec.sourceKind === "calculated") return null;
   const quote = typeof v.quote === "string" ? v.quote.trim() : "";
   if (!quote || !quoteIsGrounded(quote, transcript)) return null;
 
   let value: string | number;
-  let strong = false;
   if (spec.type === "number") {
     // a number must actually contain digits: "high" / "zyada" must never become 0
     const rawNum = typeof v.value === "number" ? String(v.value) : String(v.value ?? "").trim();
-    if (!/\d/.test(rawNum)) return null;
-    const n = typeof v.value === "number" ? v.value : Number(rawNum.replace(/[^0-9.\-]/g, ""));
+    if (!/^[+-]?\d+(?:\.\d+)?$/.test(rawNum)) return null;
+    const n = Number(rawNum);
     if (!Number.isFinite(n)) return null;
     if (spec.range && (n < spec.range.min - 1e-9 || n > spec.range.max + 1e-9)) {
       // keep it: the rules engine will flag the hard-range failure for a human
     }
     value = n;
-    strong = numbersIn(quote).some((x) => Math.abs(x - n) < 1e-6) || numbersIn(transcript).some((x) => Math.abs(x - n) < 1e-6);
+    if (!quotedNumber(quote,n)) return null;
   } else if (spec.type === "enum") {
     const s = String(v.value ?? "").toLowerCase().trim();
     if (!spec.enumOptions?.includes(s)) return null;
     value = s;
-    strong = true;
   } else if (spec.type === "boolean") {
     const s = String(v.value ?? "").toLowerCase().trim();
     if (!["true", "false", "yes", "no"].includes(s)) return null;
     value = s === "true" || s === "yes" ? "true" : "false";
-    strong = true;
   } else {
     const s = String(v.value ?? "").trim();
     if (!s || s.length > 200) return null;
     // a free-text value must itself be spoken, not paraphrased (IDs especially)
-    if (spec.id !== "worker_remarks" && !alnum(transcript).includes(alnum(s))) return null;
+    if (!quoteIsGrounded(s,quote)) return null;
     value = spec.id === "worker_remarks" ? s : s.toUpperCase().replace(/\s+/g, "-");
-    strong = true;
   }
 
+  if ((spec.type==="boolean" || spec.type==="enum") && !quoteIsGrounded(String(value),quote)
+      && !extract(quote).values.some(x=>x.fieldId===spec.id && sameValue(x.value,value))) return null;
   return {
-    strong,
     value: {
       fieldId: spec.id,
       value,
       unit: spec.unit,
-      confidence: strong ? 0.9 : 0.78,
+      confidence: 0.9,
       matchedText: quote,
       rule: "sarvam-105b/grounded",
     },
@@ -212,7 +180,7 @@ export async function understand(input: UnderstandInput): Promise<Understanding>
   let llm: LlmOut | null = null;
   let llmMs: number | null = null;
   let llmError: string | undefined;
-  if (sarvamKey()) {
+  if (!quick && !det.isEscalation && sarvamKey()) {
     const t0 = Date.now();
     try {
       llm = await chatJson<LlmOut>(systemPrompt(input), `Transcript: """${transcript}"""`, { maxTokens: 500, timeoutMs: 8000 });
@@ -270,7 +238,9 @@ export async function understand(input: UnderstandInput): Promise<Understanding>
   // ---- intent ----
   let intent: VoiceIntent = INTENTS.includes(llm?.intent as VoiceIntent) ? (llm!.intent as VoiceIntent) : "observation";
   if (!llm) intent = byField.size ? "observation" : quick ?? (det.isEscalation ? "authority" : "other");
-  if (quick && !byField.size) intent = quick; // short yes/no/next/repeat is decided deterministically
+  if (["confirm_yes","confirm_no","next_step"].includes(intent) && !quick) intent="other";
+  if (questionOrNegatedControl(transcript)) intent="question";
+  if (quick) intent=quick;
   if (det.isEscalation) intent = "authority";
 
   let escalation: Understanding["escalation"] = null;
@@ -280,12 +250,7 @@ export async function understand(input: UnderstandInput): Promise<Understanding>
       : { phrase: "model: out-of-authority request", ...qualificationFor(transcript) };
   }
 
-  let values = [...byField.values()];
-  if ((intent === "confirm_yes" || intent === "confirm_no") && values.length && input.pending?.length) {
-    // "haan, 78 sahi hai": a yes that only repeats the read-back value is still a yes
-    const repeatsPending = values.every((v) => input.pending!.some((p) => p.fieldId === v.fieldId && sameValue(p.value, v.value)));
-    if (repeatsPending) values = intent === "confirm_yes" ? [] : values;
-  }
+  const values = quick || intent==="question" || intent==="authority" ? [] : [...byField.values()];
   if (intent !== "authority" && intent !== "question" && values.length) intent = "observation";
 
   const answer = intent === "question" && typeof llm?.answer === "string" ? llm.answer.trim().slice(0, 400) : undefined;

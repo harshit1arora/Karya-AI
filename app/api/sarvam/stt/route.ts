@@ -2,7 +2,7 @@ import { allowed, tooLarge } from "@/lib/limits";
 import { currentWorker } from "@/lib/account";
 import { NextResponse } from "next/server";
 import {
-  MODELS,
+  EXT, MODELS,
   SarvamError,
   sarvamKey,
   speechToText,
@@ -12,7 +12,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
-const MAX_BYTES = 8 * 1024 * 1024; // ~30 s of opus is far below this
+const oversized=()=>NextResponse.json({error:"Recording exceeds the 3 MB size limit."},{status:413});
 
 /**
  * Speech-to-text: browser audio (webm/opus, mp4/aac, wav) -> Sarvam saaras:v4,
@@ -22,9 +22,9 @@ export async function POST(req: Request) {
   const user = await currentWorker();
   if (!user)
     return NextResponse.json({ error: "Login required" }, { status: 401 });
-  if (!allowed("speech:" + user.id, 60))
+  if (!allowed("sarvam/stt:" + user.id, 60))
     return new Response(null, { status: 429 });
-  if (tooLarge(req, 3100000)) return new Response(null, { status: 413 });
+  if (tooLarge(req, 3100000)) return oversized();
   const t0 = Date.now();
   let form: FormData;
   try {
@@ -38,6 +38,11 @@ export async function POST(req: Request) {
   const file = form.get("file");
   const languageCode = String(form.get("language_code") ?? "hi-IN");
 
+  if (!(file instanceof Blob) || !file.size)
+    return NextResponse.json({error:"Attach a non-empty audio recording."},{status:400});
+  if (file.size>3000000) return oversized();
+  if (!Object.hasOwn(EXT,file.type.split(";")[0].trim()))
+    return NextResponse.json({error:"Unsupported recording format. Use WebM, MP4, AAC, Ogg, WAV or MP3."},{status:415});
   if (!sarvamKey()) {
     return NextResponse.json({
       transcript: "",
@@ -46,18 +51,6 @@ export async function POST(req: Request) {
       provider: "demo pipeline (no SARVAM_API_KEY)",
       latencyMs: Date.now() - t0,
     });
-  }
-
-  if (
-    !(file instanceof Blob) ||
-    !file.size ||
-    file.size > 3000000 ||
-    !/^audio\/(webm|mp4|ogg|wav|mpeg)(;|$)/.test(file.type)
-  ) {
-    return NextResponse.json(
-      { error: "Recording too long. Keep each note under 30 seconds." },
-      { status: 413 },
-    );
   }
 
   try {

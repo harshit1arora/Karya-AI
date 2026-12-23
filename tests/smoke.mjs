@@ -36,6 +36,7 @@ try {
     ["/api/reports", 401],
     ["/api/reports?queue=1", 401],
     ["/api/reports", 401, "POST"],
+    ["/api/voice/companion",401,"POST"],
     ["/api/voice/understand", 401, "POST"],
     ["/api/sarvam/stt", 401, "POST"],
     ["/api/sarvam/tts", 401, "POST"],

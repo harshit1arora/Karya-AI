@@ -28,7 +28,7 @@ Use Node.js 22 and npm. Run `npm ci`. Copy `.env.example` to `.env.local` withou
 | KARYA_SESSION_SECRET | Required independent session signing key. Generate once per environment with the command below. Rotation invalidates all sessions, including sessions created before the upgrade. |
 | GOOGLE_CLIENT_ID | Google web client ID. Configure the site's origin and the exact redirect URL ending in /api/google in Google Cloud. Required for Google login and reviewer access. |
 | KARYA_REVIEWER_EMAILS | Comma-separated Google-verified email allowlist. Empty disables review. Email/password registration cannot grant reviewer access. |
-| SARVAM_API_KEY | Optional server credential for live speech recognition and synthesis. Without it, type observations. |
+| SARVAM_API_KEY | Server-only key for optional Sarvam transcription, companion understanding and voice synthesis. Leave blank to keep the cloud path off. |
 | BOLNA_INBOUND_NUMBER | Optional international phone number with a leading plus sign. The dashboard opens the phone dialer. Call results do not sync into the checklist. |
 
 Generate the signing key locally and save it privately.
@@ -47,7 +47,7 @@ Run `npm run dev -- --hostname localhost` and visit http://localhost:3000. Use t
 
    Outside Doctor, each portrait has three pre-rendered viewing angles. Tap the dashboard avatar to change the view. These role previews use the WebP assets in public/workers. scripts/portraits.py is the optional offline renderer (NumPy and Pillow).
 2. The checklist uses lib/taskpack.ts, lib/step-requirements.ts and store/useAppStore.ts. Local drafts use localStorage and IndexedDB in this browser. These stores are not encrypted by the app. Use a dedicated browser profile. Clearing the offline cache removes unsynced work. Logging out clears the cookies and retains drafts.
-3. The maintenance voice workflow uses the authenticated Sarvam proxy when configured. Organizer conversations use the local speech worker. The app stores the recording with its transcript. Denied microphone access or a failed transcription requires retry or typed input. Typed notes are separate from audio. Images are resized and encoded as JPEG. Local sharpness and lighting checks do not identify objects or read meters. The current extractor and conflict rules are deterministic TypeScript.
+3. The maintenance voice workflow uses the authenticated Sarvam proxy when configured. Organizer conversations default to the local speech worker and allow opt-in Sarvam voice. The app stores the recording with its transcript. Denied microphone access or a failed transcription requires retry or typed input. Typed notes are separate from audio. Images are resized and encoded as JPEG. Local sharpness and lighting checks do not identify objects or read meters. The current extractor and conflict rules are deterministic TypeScript.
 4. Submission sends a snapshot with inline media to /api/reports. The server checks the pack version, source links, step completion, calculations, measurements and unresolved conflicts. A report request must fit within 3,900,000 bytes including base64 overhead. Keep recordings short. Older drafts with missing files or outdated source IDs may require recapture. There is no offline submission queue.
 5. Private Blob records use worker-specific paths. A version and storage ETag protect against stale edits. A worker can resubmit after a change request. The server preserves prior decisions and open questions. Device events are self-reported. Storage holds the latest snapshot and its event history, without independent verification of capture authenticity or immutable archival of past media.
 6. The reviewer signs in through Google with a different allowlisted account at /app/review. The reviewer sees practice labels, measurements, evidence, rule issues and escalations. Open questions require a written response for approval. The worker dashboard checks for updates on focus and every minute while visible. Unsynced changes on two devices cannot be merged automatically.
@@ -79,6 +79,18 @@ Mira and Arin use the stylized 3D renderer in lib/portrait.ts with cursor tracki
     npx --no-install tsx scripts/render-companions.cjs
 
 Before production, obtain an approved task pack and clinical governance review, establish consent and retention/deletion controls for device drafts and shared evidence, validate voice redistribution rights, verify reviewer authorization across accounts and test transcription accuracy and refusal behavior on noisy, code-mixed speech. Avoid using this build with real patient data.
+
+## Sarvam for Mira and Arin
+
+In the Next.js project directory put SARVAM_API_KEY in .env.local and restart the development server. Keep it out of client variables, chat logs and version control. Use a key with access to Saaras v4, Sarvam 105B Conversations and Bulbul v3. The health route indicates key presence only.
+
+Sign in, open Task packs and choose Talk to Mira or Talk to Arin. Choose **Use Sarvam** while the mic is off, then **Talk**. In the Doctor workspace use **Use Sarvam voice**. Enabling cloud mode sends audio, typed turns, current task context and replies including report readbacks to Sarvam. Use fictional examples and expect provider usage charges. No local Python speech worker is needed for the cloud path.
+
+- POST /api/sarvam/stt transcribes audio after a pause.
+- POST /api/voice/companion checks the authenticated session and registered task, classifies the turn and validates the model output. Short questions may be rephrased using the current checklist wording. Medical documentation uses constrained prompts. Uncertain counts require clarification.
+- POST /api/sarvam/tts produces character-specific audio. The client derives mouth movement from playback. Confirmations, corrections and report submission remain controlled by the app.
+
+To check the integration, give a fictional delivery reference, confirm it and say “the slip lists 12 items”. Check the count and attach the required slip. Try “maybe 12 or 13” and verify the field stays open. Stop the microphone before switching modes. Text input remains available without a provider key. Automated provider fixtures do not measure live recognition, voice quality, account entitlements or latency.
 
 ## Voice copilot
 

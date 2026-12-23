@@ -4,7 +4,9 @@ import { loadReports } from "@/lib/load-reports";
 import { acceptRemote } from "@/lib/report-policy";
 import { putBlob } from "@/lib/idb";
 import type { Task } from "@/lib/types";
-import { createContext, useEffect } from "react";
+import {Assignment} from "../Assignment";
+import {organizerPacks} from "@/lib/organizer";
+import { createContext, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -51,6 +53,12 @@ export function AppShell({
   id: string;
 }) {
   const path = usePathname();
+  const [packId,selectPack]=useState(organizerPacks[0]?.id);
+  const [legacy,setLegacy]=useState(false);
+  const [companion,setCompanion]=useState(profile.character);
+  useEffect(()=>{setLegacy(false)},[path]);
+  useEffect(()=>{setCompanion(profile.character)},[profile.character]);
+  const pack=organizerPacks.find(row=>row.id===packId);
   useEffect(() => {
     const key = "karya-profile-applied-" + id;
     const version = JSON.stringify([profile.language, profile.input]);
@@ -118,6 +126,13 @@ export function AppShell({
       window.removeEventListener("focus", sync);
     };
   }, [booted, id, path, profile.profession]);
+  if(path==="/app/copilot"&&pack&&!legacy){
+    return <main>
+      <Assignment key={pack.id} pack={pack} bot={companion==="Arin"?"Arin":"Mira"}
+        back={()=>setLegacy(true)}
+        studio={{selectPack,changeCompanion:setCompanion,alternate:profile.profession==="Doctor"?"Case notes":"My assignment",voice:profile.voice}}/>
+    </main>
+  }
   const scoped =
     profile.profession !== "Maintenance technician" &&
     !["/app/profile", "/app/settings", "/app/review", "/app/organizer"].includes(path);
@@ -125,7 +140,7 @@ export function AppShell({
     { href: "/app", label: "Home", icon: Home },
     { href: "/app/organizer",label:"Task packs",icon:ClipboardList },
     { href: "/app/tasks", label: "Tasks", icon: ClipboardList },
-    { href: "/app/copilot", label: "Checklist", icon: Mic },
+    { href: "/app/copilot", label: "Copilot", icon: Mic },
     { href: "/app/evaluation", label: "Voice lab", icon: FlaskConical },
     { href: "/app/audit", label: "Audit trail", icon: History },
     { href: "/app/profile", label: "Profile", icon: UserRound },
@@ -166,8 +181,12 @@ export function AppShell({
       )}
       <main className="worker-content">
         <WorkProfile.Provider value={profile}>
+          {path==="/app/copilot"&&legacy&&profile.profession!=="Doctor"&&<button onClick={()=>setLegacy(false)}>Open organizer checklist</button>}
           {scoped ? (
             <RoleArea
+              openChecklist={path==="/app/copilot"?()=>setLegacy(false):undefined}
+              companion={path==="/app/copilot"?companion:undefined}
+              onSwitch={setCompanion}
               reviewer={reviewer}
               key={profile.profession}
               name={name}
