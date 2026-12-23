@@ -2,6 +2,37 @@
 
 Kaarya AI is a Next.js 16 and React 19 prototype for guided practice tasks tailored to a worker’s profession. A worker follows an assigned checklist, records observations and evidence, and submits a report for human review. A reviewer can request a change at a particular step or approve the report. Approval records a review decision. It does not certify equipment safety.
 
+## Architecture
+
+Workers capture notes and photos against an organizer checklist. The deployment configuration determines which workspace validates the evidence and stores the report.
+
+```mermaid
+flowchart TD
+    worker["Field worker"] --> app["Kaarya AI · Next.js and React<br/>Sign-in and worker profile"]
+    app -->|Default| copilot["Mira or Arin · /app/copilot<br/>Voice, text and photos"]
+    app -->|Backend URL configured| live["Connected workspace · /app/live<br/>Assigned tasks and offline queue"]
+
+    copilot -.->|Optional| voice["Next.js voice routes<br/>Sarvam or local development speech"]
+    copilot --> rules["Organizer checklist<br/>Link evidence, check rules and flag conflicts"]
+    rules --> reports["Next.js reports API<br/>Submission and revision history"]
+    reports --> blob[("Private Vercel Blob<br/>Reports and evidence")]
+
+    live -->|Signed session token| api["FastAPI<br/>Task state, validation and audit trail"]
+    api --> db[("Supabase<br/>Postgres and private evidence storage")]
+    api --> dossier["Review dossier<br/>PDF and JSON"]
+
+    reports --> review["Human reviewer<br/>Approve or request changes"]
+    dossier --> review
+    review -.->|Return to the flagged step| worker
+
+    classDef entry fill:#2e2e38,stroke:#2e2e38,color:#ffffff
+    classDef action fill:#ffe600,stroke:#806f00,color:#222222
+    classDef data fill:#edf2f7,stroke:#64748b,color:#20232b
+    class app,api,reports entry
+    class worker,review action
+    class blob,db data
+```
+
 ## Optional connected workspace
 
 Leave `NEXT_PUBLIC_BACKEND_URL` empty for the built-in Copilot and reports. Configuring it redirects task and review pages to `/app/live` and disables the original reports API. Existing reports remain in their original store and are not migrated automatically.
@@ -70,7 +101,7 @@ For a staging check, use a separate worker and reviewer. Try a blurred gauge pho
 
 The API limits request sizes and applies per-instance throttles. Add shared edge quotas before public use. The app relies on Content-Length for bounded requests. The report list reads one record per page and remains linear in the number of reports. Configure data retention, deletion and consent before collecting real field evidence. A production workflow also needs independent verification of user-supplied evidence and an organizer-controlled task assignment service.
 
-A new task pack requires changes to prompts, extraction, calculations, validation, fixtures and tests. FastAPI, LangGraph, Supabase, automated OCR and a separate Streamlit dashboard are proposed components. This repository uses Next.js route handlers, private Blob storage and the integrated review inbox.
+Test each new task pack against its required evidence, extraction rules and calculations. The optional FastAPI workspace supports Supabase storage and OCR. OCR availability depends on the installed tools and provider configuration.
 
 ## Doctor conversation
 
