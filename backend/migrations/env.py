@@ -8,7 +8,7 @@ from app.db import Base, database_url
 from app import models  # noqa: F401
 
 config = context.config
-config.set_main_option("sqlalchemy.url", database_url)
+config.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
 target_metadata = Base.metadata
 
 if context.is_offline_mode():

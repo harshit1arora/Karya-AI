@@ -16,7 +16,7 @@ from . import processing, storage
 from .auth import current_user, require_role
 from .db import get_db, utcnow
 from .models import Candidate, Conflict, Dossier, Escalation, Evidence, Message, Profile, Review, Task, TaskPack
-from .rules import authority_request, evaluate, field_by_id, ready_for_review
+from .rules import authority_request, evaluate, field_by_id, ready_for_review, step_digest, correction_request
 from .schemas import CandidateChoice, CandidateIn, EscalationIn, ReviewIn, TaskCreate, TaskPackSpec, TurnIn, UserRoleIn
 from .service import add_candidate, audit, dossier_content, finish, get_task, iso, mutation, pack_for, task_view, uid
 
@@ -360,6 +360,8 @@ def propose_field(task_id: str, body: CandidateIn, idempotency_key: str | None =
     evidence = next((e for e in task.evidence if e.id == body.evidenceId and e.status == "ready"), None)
     if not spec or not evidence or spec.sourceKind == "calculated" or evidence.superseded_by or evidence.step_id != spec.stepId:
         raise HTTPException(422, "Field and current evidence are required")
+    if spec.type == "boolean" and type(body.value) is not bool:
+        raise HTTPException(422, "Choose yes or no for this field")
     key, version = _headers(idempotency_key, if_match)
     if not mutation(db, task, user, key, version, body.model_dump()):
         return task_view(db, task)
@@ -459,7 +461,7 @@ def complete_step(task_id: str, step_id: str, idempotency_key: str | None = Head
     task.step_status = {**task.step_status, step_id: "completed"}
     steps = sorted(pack.steps, key=lambda s: s.order)
     index = steps.index(step)
-    if index + 1 < len(steps):
+    if not correction_request(task, pack) and index + 1 < len(steps):
         task.current_step_id = steps[index + 1].id
     if task.state == "Assigned":
         task.state = "In Progress"
@@ -528,11 +530,24 @@ def review(task_id: str, body: ReviewIn, idempotency_key: str | None = Header(de
     task = get_task(db, task_id, user, write=True)
     if task.state != "Expert Review":
         raise HTTPException(409, "Task is not awaiting expert review")
+    body.remarks = body.remarks.strip()
+    body.conclusion = (body.conclusion or "").strip() or None
+    detail = {"decision": body.decision, "qualification": user.qualification}
+    if body.decision == "return":
+        pack = pack_for(db, task)
+        step_id = body.stepId or task.current_step_id
+        if not body.remarks or not any(s.id == step_id for s in pack.steps):
+            raise HTTPException(422, "Choose a valid step and explain the correction")
+        body.conclusion = None
+        detail.update(stepId=step_id, baseline=step_digest(task, pack, step_id))
     if body.decision == "sign_off" and (not body.conclusion or not user.qualification):
         raise HTTPException(422, "Sign-off requires a conclusion and a registered qualification")
     key, version = _headers(idempotency_key, if_match)
     if not mutation(db, task, user, key, version, body.model_dump()):
         return task_view(db, task)
+    if body.decision == "return":
+        task.current_step_id = step_id
+        task.step_status = {**task.step_status, step_id: "in-progress"}
     db.add(Review(id=uid("R"), task_id=task.id, reviewer_id=user.user_id,
                   decision=body.decision, conclusion=body.conclusion, remarks=body.remarks))
     task.state = "Reviewed" if body.decision == "sign_off" else "In Progress"
@@ -544,7 +559,7 @@ def review(task_id: str, body: ReviewIn, idempotency_key: str | None = Header(de
             e.reviewed_by = user.user_id
             e.reviewed_at = utcnow()
     audit(db, task, user, "Professional conclusion recorded" if body.decision == "sign_off" else "Task returned",
-          {"decision": body.decision, "qualification": user.qualification})
+          detail)
     db.flush()
     db.expire(task, ["reviews", "audit"])
     from .pdf import render_dossier

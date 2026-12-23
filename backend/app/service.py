@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from . import storage
 from .db import utcnow
 from .models import AuditEvent, Candidate, Conflict, Dossier, Escalation, Evidence, Message, MutationReceipt, Profile, Review, Task, TaskPack
-from .rules import eval_formula, evaluate
+from .rules import eval_formula, evaluate, ready_for_review, correction_request
 from .schemas import TaskPackSpec
 
 
@@ -202,6 +202,8 @@ def task_view(db: Session, task: Task, *, urls: bool = True) -> dict:
                          "remarks": review.remarks if review else None,
                          "conclusion": review.conclusion if review else None,
                          "signedAt": iso(review.created_at) if review and review.decision == "sign_off" else None},
+            "readyForReview": ready_for_review(task, pack),
+            "correction": correction_request(task, pack),
             "offlinePending": 0, "synthetic": task.synthetic, "version": task.version,
             "validation": evaluate(task, pack)}
 

@@ -25,6 +25,10 @@ from app.schemas import TaskPackSpec
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
+    # Never send unit-test uploads to a configured Supabase project.
+    monkeypatch.delenv("SUPABASE_URL", raising=False)
+    monkeypatch.delenv("SUPABASE_SECRET_KEY", raising=False)
+    monkeypatch.setenv("KAARYA_ENV", "test")
     monkeypatch.setenv("LOCAL_STORAGE_DIR", str(tmp_path / "objects"))
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     Base.metadata.create_all(engine)
@@ -114,6 +118,28 @@ def test_admin_assigns_qualified_reviewer(client):
     assert api.get("/api/v1/users").status_code == 403
 
 
+def test_boolean_fields_require_explicit_choices(client):
+    api, acting = client
+    spec = api.get("/api/v1/packs/synthetic-meter-check/1.0.0-synthetic").json()
+    spec["id"] = "equipment-check"
+    spec["fields"][0]["type"] = "boolean"
+    assert api.post("/api/v1/packs", json=spec).status_code == 201
+    task = api.post("/api/v1/tasks", json={"code": "BOOL", "title": "Seal check",
+                    "packId":spec["id"], "packVersion":spec["version"],
+                    "assigneeId":"worker","reviewerId":"reviewer"}).json()
+    acting["id"] = "worker"
+    path = "/api/v1/tasks/" + task["id"]
+    task = command(api, path+"/evidence", task["version"], files={"file":("seal.png",photo(),"image/png")},
+                   data={"step_id":"identity","type":"photo","label":"Seal"}).json()
+    source = {"fieldId":"meter_serial","evidenceId":task["evidence"][0]["id"]}
+    for ambiguous in ("Yes", "no", "unknown", "TRUE", 1):
+        result = command(api, path+"/fields", task["version"], {**source,"value":ambiguous})
+        assert result.status_code == 422
+    result = command(api, path+"/fields", task["version"], {**source,"value":False})
+    assert result.status_code == 200
+    assert result.json()["fields"]["meter_serial"]["value"] is False
+
+
 def test_worker_to_reviewer_flow(client):
     api, acting = client
     created = api.post("/api/v1/tasks", json={"code": "DEMO-1", "title": "Meter check",
@@ -157,13 +183,38 @@ def test_worker_to_reviewer_flow(client):
     assert api.get(f"/api/v1/tasks/{task_id}").status_code == 403
     assert api.get("/api/v1/tasks").json() == []
     acting["id"] = "reviewer"
+    for invalid in [{"stepId":"missing","remarks":"Fix"}, {"stepId":"identity","remarks":"  "}]:
+        assert command(api, f"/api/v1/tasks/{task_id}/review", task["version"],
+                       json_body={"decision":"return", **invalid}).status_code == 422
     returned = command(api, f"/api/v1/tasks/{task_id}/review", task["version"],
-                       json_body={"decision": "return", "remarks": "Please verify the reading"})
+                       json_body={"decision": "return", "stepId": "identity", "remarks": "Correct the serial number"})
     assert returned.status_code == 200, returned.text
     task = returned.json()
     assert task["state"] == "In Progress"
     assert api.get(f"/api/v1/tasks/{task_id}/dossier.json").json()["task"]["state"] == "In Progress"
     acting["id"] = "worker"
+    assert task["currentStepId"] == "identity"
+    assert task["reviewer"]["remarks"] == "Correct the serial number"
+    assert not task["correction"]["resolved"] and not task["readyForReview"]
+    def attempt(path, body=None):
+        return command(api, f"/api/v1/tasks/{task_id}/{path}", task["version"], json_body=body)
+    assert attempt("submit").status_code == 409
+    assert attempt("steps/identity/complete").status_code == 409
+    assert attempt("steps/reading/complete").status_code == 409
+    task = command(api, f"/api/v1/tasks/{task_id}/evidence", task["version"],
+                   files={"file": ("other.png", photo(), "image/png")},
+                   data={"step_id":"reading","type":"photo","label":"Different step"}).json()
+    assert not task["correction"]["changed"]
+    assert attempt("submit").status_code == 409
+    proof = task["fields"]["meter_serial"]["evidenceId"]
+    for serial in ["M-42", "M-43"]:
+        task = attempt("fields", {"fieldId": "meter_serial", "evidenceId": proof, "value":serial}).json()
+        candidate = api.get(f"/api/v1/tasks/{task_id}/fields/meter_serial/candidates").json()[-1]
+        task = attempt("fields/meter_serial/confirm", {"candidateId":candidate["id"]}).json()
+        assert task["correction"]["changed"] == (serial=="M-43")
+        assert not task["readyForReview"]
+    task = attempt("steps/identity/complete").json()
+    assert task["readyForReview"] and task["correction"]["resolved"]
     submitted_again = command(api, f"/api/v1/tasks/{task_id}/submit", task["version"])
     assert submitted_again.status_code == 200, submitted_again.text
     task = submitted_again.json()
@@ -174,6 +225,9 @@ def test_worker_to_reviewer_flow(client):
                                 "conclusion": "Reading recorded for follow-up"})
     assert signed.status_code == 200, signed.text
     assert signed.json()["reviewer"]["name"] == "Expert"
+    assert not signed.json()["readyForReview"]
+    assert not api.get(f"/api/v1/tasks/{task_id}/validation").json()["readyForReview"]
+    assert signed.json()["correction"] is None
     with api.app.state.test_session_factory() as db:
         assert len(db.scalars(select(Dossier).where(Dossier.task_id == task_id)).all()) == 4
     locked = command(api, f"/api/v1/tasks/{task_id}/conflicts/none/resolve", signed.json()["version"],

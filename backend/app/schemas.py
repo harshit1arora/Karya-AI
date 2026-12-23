@@ -187,6 +187,7 @@ class EscalationIn(BaseModel):
 
 class ReviewIn(BaseModel):
     decision: Literal["sign_off", "return"]
+    stepId: str | None = None
     remarks: str
     conclusion: str | None = None
 

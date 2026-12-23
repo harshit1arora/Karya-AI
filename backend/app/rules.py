@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import ast
+import hashlib
+import json
 import re
 from collections import defaultdict
 
@@ -55,6 +57,37 @@ def chosen_candidates(task: Task) -> dict[str, Candidate]:
     return {key: max(items, key=lambda c: c.created_at) for key, items in grouped.items()}
 
 
+def step_digest(task: Task, pack: TaskPackSpec, step_id: str) -> str:
+    """Ignore timestamps, duplicate uploads, proposals and confirmation clicks."""
+    fields = {f.id for f in pack.fields if f.stepId == step_id}
+    usable = {e.id: (e.type, e.sha256 or "", (e.transcript or "").strip())
+              for e in task.evidence if e.step_id == step_id and not e.superseded_by
+              and e.status == "ready" and e.quality not in ("blurred", "dark", "glare", "unreadable")}
+    values = {key: [c.value.strip() if isinstance(c.value, str) else c.value, usable.get(c.evidence_id)]
+              for key, c in chosen_candidates(task).items() if key in fields}
+    payload = json.dumps([values, sorted(set(usable.values()))], sort_keys=True)
+    return hashlib.sha256(payload.encode()).hexdigest()
+
+
+def correction_request(task: Task, pack: TaskPackSpec):
+    if task.state != "In Progress":
+        return None
+    event = max((a for a in task.audit if a.action in ("Task returned", "Submitted for expert review")),
+                key=lambda a: a.sequence, default=None)
+    if not event or event.action != "Task returned":
+        return None
+    step_id = event.detail.get("stepId", task.current_step_id)
+    baseline = event.detail.get("baseline")
+    if baseline:
+        changed = step_digest(task, pack, step_id) != baseline
+    else:
+        # Older returns did not include a snapshot. Require new supporting material.
+        changed = any(e.step_id == step_id and e.captured_at > event.created_at and not e.superseded_by
+                      and e.status == "ready" for e in task.evidence)
+    return {"stepId": step_id, "changed": changed,
+            "resolved": changed and task.step_status.get(step_id) == "completed"}
+
+
 def evaluate(task: Task, pack: TaskPackSpec) -> list[dict]:
     selected = chosen_candidates(task)
     outcomes: list[dict] = []
@@ -64,6 +97,11 @@ def evaluate(task: Task, pack: TaskPackSpec) -> list[dict]:
                          "inputs": "", "evidenceIds": evidence_ids or [], "reason": reason,
                          "resolution": "Resolve and revalidate" if result == "fail" else "", "deterministic": True,
                          "stepId": step})
+
+    correction = correction_request(task, pack)
+    if correction and not correction["changed"]:
+        add("review/correction", "correction", "fail",
+            "Update the requested observation or evidence before completing this step.", step=correction["stepId"])
 
     for field in pack.fields:
         if field.sourceKind == "calculated":
@@ -143,7 +181,12 @@ def evaluate(task: Task, pack: TaskPackSpec) -> list[dict]:
 
 
 def ready_for_review(task: Task, pack: TaskPackSpec) -> bool:
+    if task.state in ("Expert Review", "Reviewed"):
+        return False
     if any(x["result"] == "fail" for x in evaluate(task, pack)):
+        return False
+    correction = correction_request(task, pack)
+    if correction and not correction["resolved"]:
         return False
     return all(task.step_status.get(s.id) == "completed" for s in pack.steps if s.mandatory)
 

@@ -1,5 +1,5 @@
 import {
-  clinicalCorrectionIssue,
+  correctionIssue, correctionSteps,
   blocker,
   parseReport,
   submission,
@@ -10,7 +10,6 @@ import { randomUUID } from "crypto";
 import { NextResponse } from "next/server";
 import { currentWorker } from "@/lib/account";
 import { canReview } from "@/lib/report-access";
-import { getPack } from "@/lib/taskpack";
 import type { Task } from "@/lib/types";
 export const dynamic = "force-dynamic";
 type RecordData = {
@@ -101,7 +100,7 @@ export async function POST(req: Request) {
     if (old && !old.record.task.changeRequest)
       return json({ error: "Report already submitted." }, 409);
     if (old) {
-      const issue = clinicalCorrectionIssue(old.record.task, incoming);
+      const issue = correctionIssue(old.record.task, incoming);
       if (issue) return json({ error: issue }, 422);
     }
     task = submission(incoming, old?.record.task);
@@ -150,12 +149,7 @@ export async function POST(req: Request) {
     } else if (
       body.action === "return" &&
       note &&
-      getPack(task.packId).steps.some(
-        (s) =>
-          s.id === body.stepId &&
-          (getPack(task.packId).taskType !== "clinical-documentation" ||
-            s.fieldIds.length > 0),
-      )
+      correctionSteps(task).some(s => s.id === body.stepId)
     ) {
       task = {
         ...task,

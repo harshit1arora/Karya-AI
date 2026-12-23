@@ -264,6 +264,10 @@ test("shared report API isolates workers and preserves decisions across resubmis
       .status,
     422,
   );
+  assert.equal((await post({...submit,version:second.version,task})).status,422);
+  const newPhoto=task.evidence.find(e=>e.stepId==="S4" && e.type==="photo" && !e.supersededBy);
+  assert.ok(newPhoto);
+  newPhoto.dataUrl="data:image/jpeg;base64,Yg==";
   const revised = await post({
     ...submit,
     version: second.version,
@@ -335,6 +339,8 @@ test("shared report API isolates workers and preserves decisions across resubmis
   const returnedClinic = await correction.json();
   assert.equal(returnedClinic.task.currentStepId, "R3");
   session = worker;
+  assert.equal((await post({action:"submit",id:clinic.id,task:clinic,version:returnedClinic.version})).status,422);
+  clinic.evidence.find(e=>e.stepId==="R3")!.dataUrl="data:image/jpeg;base64,Yg==";
   const again = await post({
     action: "submit",
     id: clinic.id,
