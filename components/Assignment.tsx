@@ -14,6 +14,7 @@ import {
   type Input,
 } from "@/lib/organizer";
 import { loadDraft, saveDraft } from "@/lib/idb";
+import { correctionIssue } from "@/lib/report-policy";
 import { loadReports } from "@/lib/load-reports";
 import { workspaceId } from "@/lib/workspace-key";
 import { analyzeFile } from "@/lib/image-quality";
@@ -33,6 +34,7 @@ function download(name: string, data: unknown) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 export function Assignment({ pack: p, back,bot,studio }: { bot:string;pack: Pack; back: () => void;studio?:StudioOptions }) {
+  const [returned, setReturned] = useState<Task>();
   const trusted = organizerPacks.includes(p);
   const [t, set] = useState(() => newAssignment(p)),
     [busy, wait] = useState(true),
@@ -48,7 +50,7 @@ export function Assignment({ pack: p, back,bot,studio }: { bot:string;pack: Pack
   const reviewing =
     closed || p.steps.every((s) => t.stepStatus[s.id] === "completed");
   const check = inspect(p, t),
-    issue = organizerIssue(p, t);
+    issue = organizerIssue(p, t) || (returned && !closed ? correctionIssue(returned,t) : null);
   const problems = check.failures.filter((o) => o.stepId === step.id);
   useEffect(() => {
     let stopped = false;
@@ -76,6 +78,7 @@ export function Assignment({ pack: p, back,bot,studio }: { bot:string;pack: Pack
             (r) => r.task.id === p.id,
           )?.task;
           if (stopped) return;
+          setReturned(remote?.changeRequest ? remote : undefined);
           if (remote && remote.sharedVersion !== draft?.sharedVersion) {
             set(remote);
             await bounded(saveDraft(p.id, remote));
@@ -271,7 +274,7 @@ export function Assignment({ pack: p, back,bot,studio }: { bot:string;pack: Pack
       wait(false);
     }
   }
-  if(bot)return <TaskTalk studio={studio} online={online} name={bot} p={p} t={t} busy={busy} notice={notice} remember={remember} upload={upload} submit={submit} back={back}/>;
+  if(bot)return <TaskTalk reviewIssue={issue} studio={studio} online={online} name={bot} p={p} t={t} busy={busy} notice={notice} remember={remember} upload={upload} submit={submit} back={back}/>;
   function fileView(e: Evidence) {
     return e.type === "audio" ? (
       <audio controls src={e.dataUrl} />

@@ -6,7 +6,7 @@ import { putBlob } from "@/lib/idb";
 import type { Task } from "@/lib/types";
 import {Assignment} from "../Assignment";
 import {organizerPacks} from "@/lib/organizer";
-import { createContext, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -24,7 +24,8 @@ import { TASK_PACK } from "@/lib/taskpack";
 import { Brand } from "@/components/Brand";
 import { useAppStore } from "@/store/useAppStore";
 import type { Profile } from "@/lib/worker-profile";
-export const WorkProfile = createContext<Profile | null>(null);
+import { WorkProfile } from "../WorkerGuide";
+export {WorkProfile};
 const languages = {
   English: "en-IN",
   Hindi: "hi-IN",
@@ -138,7 +139,7 @@ export function AppShell({
     profile.profession !== "Maintenance technician" &&
     !["/app/profile", "/app/settings", "/app/review", "/app/live", "/app/organizer"].includes(path);
   const pages = connected ? [
-    { href: "/app/live", label: "Connected workspace", icon: ClipboardList },
+    { href: "/app/live", label: "Assignments", icon: ClipboardList },
     { href: "/app/profile", label: "Profile", icon: UserRound },
   ] : [
     { href: "/app", label: "Home", icon: Home },

@@ -4,7 +4,7 @@ import { PhotoProof } from "./PhotoProof";
 import { workspaceId } from "@/lib/workspace-key";
 import { useEffect, useState } from "react";
 import { loadReports } from "@/lib/load-reports";
-import { blocker } from "@/lib/report-policy";
+import { blocker, correctionSteps } from "@/lib/report-policy";
 import type { Task } from "@/lib/types";
 import { evaluateRules } from "@/lib/rules";
 import { getPack } from "@/lib/taskpack";
@@ -213,12 +213,7 @@ export function ReviewInbox() {
               <label>
                 Step to correct{" "}
                 <select name="step">
-                  {getPack(row.task.packId)
-                    .steps.filter(
-                      (s) =>
-                        getPack(row.task.packId).taskType !==
-                          "clinical-documentation" || s.fieldIds.length > 0,
-                    )
+                  {correctionSteps(row.task)
                     .map((s) => (
                       <option key={s.id} value={s.id}>
                         {s.title}

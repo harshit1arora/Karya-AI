@@ -10,7 +10,7 @@ import {
   slots,
   organizerIssue,
 } from "../lib/organizer";
-import { parseReport, blocker, submission } from "../lib/report-policy";
+import { parseReport, blocker, submission, correctionIssue } from "../lib/report-policy";
 import { evaluateRules } from "../lib/rules";
 import type { Task, Evidence } from "../lib/types";
 
@@ -49,6 +49,18 @@ function completed() {
   t = advance(p, t);
   return advance(p, input(input(t, "counted", "10"), "condition", "Intact"));
 }
+test("organizer returns require new content at the requested step", () => {
+  const task = completed();
+  task.changeRequest = { stepId:"receipt",note:"Retake the slip" };
+  assert.ok(correctionIssue(task,input(task,"counted","12")));
+  assert.ok(correctionIssue(task,input(task,"listed","12")));
+  const revised = structuredClone(task);
+  const image = revised.evidence.find(e=>e.type==="document")!;
+  image.capturedAt="later";
+  assert.ok(correctionIssue(task,revised));
+  image.dataUrl="data:image/jpeg;base64,Yg==";
+  assert.equal(correctionIssue(task,revised),null);
+});
 test("the organizer definition rejects duplicate, unsafe, missing and circular references", () => {
   for (const bad of [
     { ...p.config, id: "constructor" },

@@ -8,8 +8,8 @@ export interface LivePack {
   version: string;
   title: string;
   synthetic: boolean;
-  steps: Array<{ id: string; order: number; title: string; instruction: string; fieldIds: string[]; mandatory: boolean }>;
-  fields: Array<{ id: string; label: string; type: string; unit?: string; stepId: string; required: boolean }>;
+  steps: Array<{ id: string; order: number; title: string; instruction: string; instructionHi?: string; evidenceRequired?: Array<{type:string;label:string;min:number}>; fieldIds: string[]; mandatory: boolean }>;
+  fields: Array<{ id: string; label: string; type: string; sourceKind?:string; unit?: string; stepId: string; required: boolean }>;
 }
 
 export interface LiveTask {
@@ -23,12 +23,14 @@ export interface LiveTask {
   stepStatus: Record<string, string>;
   version: number;
   synthetic: boolean;
-  fields: Record<string, { fieldId: string; value: string | number | boolean | null; unit?: string; state: string; evidenceId?: string }>;
+  fields: Record<string, { fieldId: string; value: string | number | boolean | null; unit?: string; state: string; derivedFrom?:string[]; evidenceId?: string }>;
   evidence: Array<{ id: string; stepId: string; type: string; label: string; quality: string; status: string; supersededBy?: string; dataUrl?: string; transcript?: string; extracted?: Array<{ fieldId: string; value: string | number; confidence: number | null }> }>;
   conflicts: Array<{ id: string; fieldId: string; resolved: boolean; values: Array<{ value: string | number; evidenceId: string; candidateId: string }> }>;
   escalations: Array<{ id: string; workerRequest: string; status: string }>;
-  messages: Array<{ id: string; role: string; text: string }>;
-  reviewer: { name?: string; conclusion?: string; signedAt?: string };
+  messages: Array<{ id: string; role: string; text: string; stepId?: string }>;
+  readyForReview?: boolean;
+  correction?: {stepId:string;changed:boolean;resolved:boolean} | null;
+  reviewer: { remarks?:string; name?: string; conclusion?: string; signedAt?: string };
   validation: Array<{ ruleId: string; result: string; reason: string; stepId?: string }>;
 }
 

@@ -249,6 +249,33 @@ export function blocker(t: Task): string | null {
     ? "Resolve failed checks before submitting."
     : null;
 }
+export function correctionSteps(task: Task) {
+  const pack = getPack(task.packId);
+  return pack.steps.filter(step => step.fieldIds.length > 0 ||
+    (pack.taskType !== "clinical-documentation" && step.evidenceRequired.length > 0));
+}
+
+export function correctionIssue(previous: Task, next: Task) {
+  const request = previous.changeRequest;
+  if (!request) return null;
+  if (previous.packId === consultPack.id) return clinicalCorrectionIssue(previous, next);
+  const step = getPack(previous.packId).steps.find(s => s.id === request.stepId);
+  if (!step) return "Unknown correction step.";
+  // Historic requests could target a summary step. Compare the underlying inputs.
+  const targets = correctionSteps(previous);
+  const scope = targets.some(s=>s.id===step.id) ? [step] : targets;
+  const snapshot = (task: Task) => {
+    const proof = task.evidence.filter(e => scope.some(s=>s.id===e.stepId) && !e.supersededBy);
+    const values = scope.flatMap(s=>s.fieldIds).map(id => String(task.fields[id]?.value ?? "").trim());
+    // Metadata-only edits and re-uploading identical media are not corrections.
+    const sources = proof.map(e => JSON.stringify([e.type, e.dataUrl, e.transcript?.trim()]));
+    return JSON.stringify([values, [...new Set(sources)].sort()]);
+  };
+  return snapshot(previous) === snapshot(next)
+    ? "Update the requested observation or evidence before resubmitting."
+    : null;
+}
+
 export function clinicalCorrectionIssue(previous: Task, next: Task) {
   const request = previous.changeRequest;
   if (!request || previous.packId !== consultPack.id) return null;

@@ -23,7 +23,7 @@ import { Companion } from "./Companion";
 import { Chats } from "./Chats";
 
 export function TaskTalk({
-  studio,online,name:initialName,
+  reviewIssue,studio,online,name:initialName,
   p,
   t,
   busy,
@@ -33,6 +33,7 @@ export function TaskTalk({
   upload,
   back,
 }: {
+  reviewIssue?:string|null;
   studio?:StudioOptions;online:boolean;name: string;
   p: Pack;
   t: Task;
@@ -60,7 +61,7 @@ export function TaskTalk({
   const dark=useAppStore(s=>s.theme==="dark");
   const [panel,show]=useState<"report"|"chat"|null>(null);
   const check=inspect(p,t);
-  const issue=done&&!closed?organizerIssue(p,t):"";
+  const issue=done&&!closed?(reviewIssue || organizerIssue(p,t)):"";
   useEffect(()=>{show(done||closed?"report":null)},[done,closed]);
   const mouth = useRef<import("@/lib/portrait").Articulation>({
       open: 0,
@@ -276,6 +277,11 @@ export function TaskTalk({
     }
     const result = input === v ? local : turn(p, t, c, input);
     move(result.cursor);
+    if (issue && result.cursor.pending) {
+      move({...c,pending:false});
+      answer(issue);
+      return;
+    }
     if (result.submit) {
       if(issue||!online){answer(issue||"Refresh to reconnect before submitting.");return}
       await submit();
@@ -438,6 +444,7 @@ export function TaskTalk({
             <strong>Recorded answers and evidence</strong>
             {!Object.keys(t.fields).length&&<p>Your answers will appear here.</p>}
             {t.changeRequest&&!closed&&<p>Reviewer request · {t.changeRequest.note}</p>}
+            {t.state==="Reviewed" && <p>{t.reviewer.name} · {t.reviewer.remarks}</p>}
         {p.config.steps
           .flatMap((s) => s.fields)
           .map(
@@ -474,7 +481,9 @@ export function TaskTalk({
         </div>
       </div>
       <div className="checkDock">
-        <div className="checkCaption" role="status">{reply.text||prompt}</div>
+        {t.changeRequest && !closed && !done && panel!=="report" && <button disabled={busy || working}
+          onClick={()=>show("report")}>Review requested changes</button>}
+        <div className="checkCaption" role="status">{issue || reply.text || prompt}</div>
         {notice&&notice!==reply.text&&<p>{notice}</p>}
         {!online&&!busy&&!closed&&<p>Draft only · Refresh to reconnect before submitting.</p>}
       {error && <p role="status">{error}</p>}

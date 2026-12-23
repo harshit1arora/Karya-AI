@@ -12,7 +12,7 @@
 .checkTitle h2{font-size:clamp(17px,2vw,24px);font-weight:700;margin:0;line-height:1.2}
 .checkStage{flex:1 1 0;height:0;min-height:175px;position:relative;align-items:stretch;width:min(100%,1100px);margin:auto}
 .checkStage .actor{flex:1;position:relative;overflow:hidden}
-.checkStage .actor canvas{height:100%;width:100%;object-fit:contain;top:0}
+.checkStage .actor canvas{height:100%;width:100%;object-fit:contain;top:50%;left:50%;transform:translate(-50%,-50%)}
 .checkSheet{width:min(45%,420px);overflow:auto;overflow-wrap:anywhere;border-radius:22px;padding:18px;background:var(--fog);border:1px solid var(--rule);backdrop-filter:blur(20px)}
 .checkSheet .dismiss{float:right;position:sticky;top:0}
 .checkSheet article,.checkSheet p{padding:12px 0;border-bottom:1px solid var(--rule)}

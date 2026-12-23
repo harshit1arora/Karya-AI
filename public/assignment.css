@@ -1,0 +1,107 @@
+.worker-guide {
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 3vw, 36px);
+  padding: 18px clamp(14px, 3vw, 36px);
+  border-radius: 20px;
+  color: #fff;
+  background:
+    radial-gradient(ellipse at 12% 100%, #525258, transparent 50%), #27272f;
+  border-bottom: 4px solid #ffe600;
+  overflow-wrap: anywhere;
+}
+.worker-guide canvas {
+  width: clamp(102px, 18vw, 196px);
+  height: auto;
+  flex: none;
+  touch-action: pan-y;
+}
+.worker-guide small {
+  color: #ffe600;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.worker-guide h2 {
+  font-size: clamp(20px, 2.5vw, 32px);
+  line-height: 1.14;
+  font-weight: 700;
+  margin: 8px 0;
+}
+.worker-guide p {
+  line-height: 1.45;
+  color: #eee;
+}
+.worker-guide progress {
+  display: block;
+  accent-color: #ffe600;
+  height: 8px;
+  margin-top: 16px;
+  width: min(100%, 340px);
+}
+.worker-guide button {
+  border: 1px solid #ffffff60;
+  border-radius: 24px;
+  padding: 9px 15px;
+  margin-top: 14px;
+  font-size: 14px;
+  color: white;
+  cursor: pointer;
+}
+.assignment-body,
+.assignment-grid > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.assignment-body :is(input, select, textarea, audio) {
+  max-width: 100%;
+  min-width: 0;
+}
+.assignment-body .badge,
+.assignment-grid .btn {
+  height: auto;
+  min-height: 2rem;
+  white-space: normal;
+}
+.assignment-body .card-body {
+  padding: clamp(12px, 2vw, 24px);
+}
+.assignment-issue {
+  border-left: 3px solid #e6bc00;
+  padding-left: 10px;
+}
+.report-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  border-bottom: 1px solid #8884;
+  padding: 10px 0;
+}
+.report-row div {
+  grid-column: 1/-1;
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.report-row a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.assignment-body :target {
+  outline: 2px solid #ccab00;
+  scroll-margin-top: 65px;
+}
+@media (max-width: 500px) {
+  .worker-guide {
+    align-items: flex-start;
+  }
+  .worker-guide canvas {
+    width: 28%;
+    margin-top: 10px;
+  }
+  .assignment-grid .card-body {
+    padding: 12px;
+  }
+  .assignment-body .select {
+    width: 100%;
+  }
+}
