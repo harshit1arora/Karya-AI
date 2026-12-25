@@ -16,8 +16,11 @@ def _local_allowed() -> bool:
 
 
 def _headers() -> dict[str, str]:
-    key = os.environ["SUPABASE_SECRET_KEY"]
-    # New sb_secret_* keys are API keys, not JWTs. Bearer would be rejected.
+    key = os.environ["SUPABASE_SECRET_KEY"].strip()
+    # New sb_secret_* keys are API keys, not JWTs, so they go on apikey alone.
+    # A legacy service_role key is a JWT and Storage reads its role from Bearer.
+    if key.startswith("eyJ"):
+        return {"apikey": key, "Authorization": f"Bearer {key}"}
     return {"apikey": key}
 
 

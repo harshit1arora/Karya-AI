@@ -101,7 +101,7 @@ export interface QueuedCommand {
   path: string;
   body?: Record<string, unknown>;
   upload?: { stepId: string; type: string; label: string; file: Blob; name: string; supersedes?: string };
-  voice?: { stepId: string; file: Blob; name: string; lang: string };
+  voice?: { stepId: string; file: Blob; name: string; lang: string; character?: string };
   createdAt: string;
 }
 
