@@ -12,6 +12,9 @@ export const WorkProfile = createContext<Profile | null>(null);
 
 type Line = { key: string; text: string };
 
+// 0.05 s of silent 8 kHz mono WAV, used only to unlock audio on the first tap.
+const SILENCE = "data:audio/wav;base64,UklGRrQBAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YZABAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA";
+
 export function WorkerGuide({
   profile,
   task,
@@ -78,6 +81,21 @@ export function WorkerGuide({
   const [speaking, setSpeaking] = useState(false);
   const [voiceNote, setVoiceNote] = useState("");
   const playing = useRef<{ stop: () => void } | null>(null);
+  // iPhone Safari only lets a page play sound from an element that first
+  // played during a tap. Unlock one element on the first tap and reuse it,
+  // so replies that arrive after a network round trip can still be heard.
+  const player = useRef<HTMLAudioElement | null>(null);
+  useEffect(() => {
+    const unlock = () => {
+      if (player.current) return;
+      const a = new Audio(SILENCE);
+      a.setAttribute("playsinline", "");
+      player.current = a;
+      void a.play().then(() => a.pause()).catch(() => undefined);
+    };
+    document.addEventListener("pointerdown", unlock, { once: true, capture: true });
+    return () => document.removeEventListener("pointerdown", unlock, { capture: true });
+  }, []);
   useEffect(() => mute(localStorage.getItem(MUTE_KEY) === "1"), []);
   // What the companion would say now: a new reply, or the step it just moved to.
   const line: Line | null = !editable
@@ -114,7 +132,8 @@ export function WorkerGuide({
           profile?.voice,
           controller.signal,
         );
-        const a = new Audio(url);
+        const a = player.current ?? new Audio();
+        a.src = url;
         audio = a;
         a.onended = () => playing.current?.stop();
         await a.play();
