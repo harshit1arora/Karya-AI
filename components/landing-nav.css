@@ -1,0 +1,191 @@
+body .landing-float {
+  position: fixed;
+  inset: calc(env(safe-area-inset-top, 0px) + 20px) 0 auto;
+  width: min(1160px, calc(100% - 64px));
+  margin: 0 auto;
+  z-index: 60;
+  transition: top 0.22s ease;
+}
+body .landing-float[data-raised="true"] {
+  top: calc(env(safe-area-inset-top, 0px) + 10px);
+}
+body .landing-float .landing-nav {
+  background: color-mix(in srgb, var(--surface) 93%, transparent);
+  backdrop-filter: blur(22px) saturate(140%);
+  border: 1px solid color-mix(in srgb, var(--fg) 14%, transparent);
+  box-shadow:
+    0 12px 36px #09091326,
+    0 2px 6px #09091310,
+    inset 0 1px #ffffff29;
+  padding: 10px 12px 10px 21px;
+  min-height: 68px;
+  border-radius: 48px;
+  gap: 8px;
+}
+body .landing-float .float-brand {
+  display: flex;
+  white-space: nowrap;
+  border-radius: 24px;
+}
+body .landing-float .float-links {
+  display: flex;
+  gap: 2px;
+}
+body .landing-float .float-links a,
+body .landing-float .nav-login {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  min-height: 42px;
+  padding: 0 clamp(10px, 1.15vw, 18px);
+  white-space: nowrap;
+  color: var(--fg);
+  border-radius: 32px;
+}
+body .landing-float .float-links a {
+  position: relative;
+  color: var(--muted);
+}
+body .landing-float .float-links a[aria-current] {
+  color: var(--fg);
+  background: var(--elevated);
+}
+body .landing-float .float-links a[aria-current]::after {
+  content: "";
+  position: absolute;
+  bottom: 4px;
+  left: calc(50% - 9px);
+  width: 18px;
+  height: 3px;
+  background: var(--yellow);
+  border-radius: 3px;
+}
+body .landing-float .float-controls {
+  gap: 6px;
+}
+body .landing-float .mode-toggle {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 42px;
+  height: 42px;
+  border: 1px solid var(--line);
+  padding: 0;
+  color: var(--fg);
+}
+body .landing-float .landing-nav .nav-login {
+  background: transparent;
+}
+body .landing-float .landing-nav .nav-login:hover {
+  background: var(--elevated);
+}
+body .landing-float .landing-nav .signup-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border-radius: 40px;
+  padding: 0 18px;
+  min-height: 44px;
+  white-space: nowrap;
+}
+body .landing-float :is(.mode-toggle, .float-links a, .nav-login):hover {
+  background: var(--elevated);
+  color: var(--fg);
+}
+body .landing-float .landing-nav .signup-link:hover {
+  background: #ffef62;
+}
+body .public-home .landing-hero .hero-inner {
+  padding-top: calc(clamp(132px, 11vw, 182px) + env(safe-area-inset-top, 0px));
+}
+body .public-home section[id] {
+  scroll-margin-top: calc(100px + env(safe-area-inset-top, 0px));
+}
+@media (max-width: 920px) {
+  body .landing-float {
+    width: calc(100% - 24px);
+    top: calc(12px + env(safe-area-inset-top, 0px));
+  }
+  body .landing-float .landing-nav {
+    padding: 8px 10px 5px;
+    border-radius: 27px;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  body .landing-float .float-links {
+    order: 3;
+    width: 100%;
+    justify-content: space-around;
+    border-top: 1px solid var(--line);
+    padding-top: 3px;
+  }
+  body .landing-float .float-links a {
+    padding: 0 8px;
+    min-height: 40px;
+  }
+  body .landing-float .float-brand .inline-flex {
+    font-size: 18px;
+    gap: 6px;
+  }
+  body .landing-float .karya-mark {
+    width: 32px;
+    height: 32px;
+  }
+  body .landing-float .landing-nav .signup-link {
+    padding: 0 14px;
+    min-height: 40px;
+  }
+  body .landing-float .nav-login {
+    padding: 0 8px;
+  }
+  body .landing-float .mode-toggle {
+    width: 40px;
+    height: 40px;
+  }
+  body .public-home .landing-hero .hero-inner {
+    padding-top: calc(148px + env(safe-area-inset-top, 0px));
+  }
+  body .public-home section[id] {
+    scroll-margin-top: calc(136px + env(safe-area-inset-top, 0px));
+  }
+}
+@media (max-width: 440px) {
+  body .landing-float {
+    width: calc(100% - 16px);
+  }
+  body .landing-float .float-controls {
+    gap: 2px;
+  }
+  body .landing-float .landing-nav .signup-link svg {
+    display: none;
+  }
+  body .landing-float .float-links a,
+  body .landing-float .nav-login {
+    padding: 0 5px;
+    font-size: 13px;
+  }
+  body .landing-float .landing-nav .signup-link {
+    font-size: 13px;
+    padding: 0 11px;
+  }
+}
+@media (max-width: 360px) {
+  body .landing-float .float-brand .inline-flex {
+    font-size: 15px;
+    gap: 4px;
+  }
+  body .landing-float .karya-mark {
+    width: 26px;
+    height: 26px;
+  }
+  body .landing-float .float-links a {
+    padding: 0 3px;
+    font-size: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  body .landing-float {
+    transition: none;
+  }
+}

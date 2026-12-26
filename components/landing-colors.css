@@ -1,7 +1,4 @@
-body .float-wrap:has(.landing-nav){width:100%;margin:0;top:0;background:var(--surface);border-bottom:1px solid var(--line)}
-body .float-wrap .landing-nav {width:min(1180px,94%);margin:auto;background:var(--surface);border:0;box-shadow:none;border-radius:0;min-height:76px;padding-inline:0}
-body .landing-nav :is(a,button){border-radius:0;font-weight:600}
-body .landing-nav .nav-login {color:var(--fg);background:none}
+@import "./landing-nav.css";
 body .float-brand .karya-mark {animation:none;filter:none}
 html body .public-home .landing-hero {
  background:linear-gradient(90deg,#16161efc 0%,#191922ed 32%,#1919224a 84%),url(/fieldwork.webp) center 52%/cover;
@@ -57,6 +54,5 @@ body .public-home .site-footer{border-top:1px solid #61616c;margin-block:0;width
  body .public-home .portrait-stage img{width:52px;height:52px}
  body .public-home .dialogue p{font-size:21px}
  body .public-home .hero-inner article>p{font-size:16px}
- body .float-wrap .landing-nav{padding:8px 0}
  html body .public-home .landing-hero{background:linear-gradient(#17171fd9,#17171f91),url(/fieldwork.webp) center/cover}
 }
