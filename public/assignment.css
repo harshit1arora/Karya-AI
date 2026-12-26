@@ -105,3 +105,11 @@
     width: 100%;
   }
 }
+.worker-guide-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.worker-guide-actions button[aria-pressed="false"] {
+  border-color: #ffe600;
+}

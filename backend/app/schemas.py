@@ -164,8 +164,9 @@ class TaskCreate(BaseModel):
 class TurnIn(BaseModel):
     text: str | None = None
     evidenceId: str | None = None
-    lang: str = "hi-IN"
+    lang: str = Field(default="hi-IN", pattern=r"^(?:[a-z]{2}-IN|unknown)$")
     noisy: bool = False
+    character: Literal["Mira", "Arin"] | None = None
 
 
 class CandidateIn(BaseModel):

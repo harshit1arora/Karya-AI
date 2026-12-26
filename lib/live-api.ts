@@ -27,7 +27,8 @@ export interface LiveTask {
   evidence: Array<{ id: string; stepId: string; type: string; label: string; quality: string; status: string; supersededBy?: string; dataUrl?: string; transcript?: string; extracted?: Array<{ fieldId: string; value: string | number; confidence: number | null }> }>;
   conflicts: Array<{ id: string; fieldId: string; resolved: boolean; values: Array<{ value: string | number; evidenceId: string; candidateId: string }> }>;
   escalations: Array<{ id: string; workerRequest: string; status: string }>;
-  messages: Array<{ id: string; role: string; text: string; stepId?: string }>;
+  messages: Array<{ id: string; role: string; text: string; stepId?: string; kind?: string;
+                    meta?: { extracted?: Array<{ fieldId: string }>; character?: string; replyService?: string } | null }>;
   readyForReview?: boolean;
   correction?: {stepId:string;changed:boolean;resolved:boolean} | null;
   reviewer: { remarks?:string; name?: string; conclusion?: string; signedAt?: string };
@@ -90,7 +91,7 @@ export async function executeQueued(task: LiveTask, command: QueuedCommand): Pro
     const v = command.voice;
     const withAudio = await upload(task, v.stepId, "audio", "Spoken note", v.file, v.name, `${command.id}-upload`);
     const evidenceId = withAudio.evidence[withAudio.evidence.length - 1]?.id;
-    return mutate(withAudio, "/turns", { evidenceId, lang: v.lang }, `${command.id}-turn`);
+    return mutate(withAudio, "/turns", { evidenceId, lang: v.lang, character: v.character }, `${command.id}-turn`);
   }
   if (command.upload) {
     const u = command.upload;
@@ -106,4 +107,14 @@ export async function download(path: string, filename: string): Promise<void> {
   const a = document.createElement("a");
   a.href = url; a.download = filename; a.click();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+export interface TaskVersion { id: string; version: number; state: string; updatedAt: string }
+
+/** Which tasks changed since the screen last loaded them. */
+export function changedTasks(known: Array<Pick<LiveTask, "id" | "version">>, latest: TaskVersion[]): string[] {
+  const seen = new Map(known.map((t) => [t.id, t.version]));
+  const changed = latest.filter((t) => seen.get(t.id) !== t.version).map((t) => t.id);
+  const gone = known.filter((t) => !latest.some((x) => x.id === t.id)).map((t) => t.id);
+  return [...changed, ...gone];
 }

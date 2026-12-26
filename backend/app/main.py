@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import processing, storage
+from . import processing, storage, voice
 from .auth import current_user, require_role
 from .db import get_db, utcnow
 from .models import Candidate, Conflict, Dossier, Escalation, Evidence, Message, Profile, Review, Task, TaskPack
@@ -124,6 +124,18 @@ def list_tasks(db: Session = Depends(get_db), user: Profile = Depends(current_us
     elif user.role == "reviewer":
         query = query.where(Task.reviewer_id == user.user_id)
     return [task_view(db, task, urls=False) for task in db.scalars(query).all()]
+
+
+@app.get("/api/v1/tasks/versions")
+def task_versions(db: Session = Depends(get_db), user: Profile = Depends(current_user)):
+    """Cheap poll target: lets each screen refetch only the tasks someone else changed."""
+    query = select(Task.id, Task.version, Task.state, Task.updated_at)
+    if user.role == "worker":
+        query = query.where(Task.assignee_id == user.user_id)
+    elif user.role == "reviewer":
+        query = query.where(Task.reviewer_id == user.user_id)
+    return [{"id": row.id, "version": row.version, "state": row.state, "updatedAt": iso(row.updated_at)}
+            for row in db.execute(query).all()]
 
 
 @app.get("/api/v1/tasks/{task_id}")
@@ -325,7 +337,6 @@ def turn(task_id: str, body: TurnIn, idempotency_key: str | None = Header(defaul
     if authority_request(text, pack):
         db.add(Escalation(id=uid("ESC"), task_id=task.id, reason="Out-of-authority request",
                           worker_request=text, related_evidence_ids=[evidence.id]))
-        reply = "I cannot decide that. I have sent your question and the evidence to a qualified reviewer."
         task.step_status = {**task.step_status, task.current_step_id: "escalated"}
         audit(db, task, user, "Authority boundary hit", {"evidenceId": evidence.id})
         kind = "escalation"
@@ -338,13 +349,23 @@ def turn(task_id: str, body: TurnIn, idempotency_key: str | None = Header(defaul
             add_candidate(db, task, spec.id, evidence, value["value"], value.get("unit"),
                           value.get("confidence"), spec.sourceKind, value.get("matchedText"), "label-extractor",
                           tolerance=spec.conflictTolerance)
-        reply = "Please confirm each extracted value against the original evidence." if extracted else "I could not extract a value. Please repeat or enter it with evidence."
         task.step_status = {**task.step_status, task.current_step_id: "needs-confirmation" if extracted else "evidence-required"}
         audit(db, task, user, "Worker turn", {"evidenceId": evidence.id, "extractedFields": [x["fieldId"] for x in extracted]})
         kind = "confirmation" if extracted else "prompt"
+    step = next((s for s in pack.steps if s.id == task.current_step_id), None)
+    labels = {f.id: f.label for f in pack.fields}
+    missing = [f.label for f in pack.fields if f.stepId == task.current_step_id and f.sourceKind != "calculated"
+               and f.id not in {x["fieldId"] for x in extracted}]
+    hindi = body.lang.startswith("hi")
+    reply, reply_service = voice.compose(
+        name=body.character, lang=body.lang, kind=kind, worker_text=text,
+        step_title=((hindi and step.titleHi) or step.title) if step else task.title,
+        step_instruction=((hindi and step.instructionHi) or step.instruction) if step else "",
+        extracted=[{**x, "label": labels.get(x["fieldId"], x["fieldId"])} for x in extracted], missing=missing)
     db.add(Message(id=uid("M"), task_id=task.id, role="copilot", text=reply, lang=body.lang,
                    step_id=task.current_step_id, evidence_id=evidence.id, kind=kind,
-                   meta={"extracted": extracted, "service": evidence.service}))
+                   meta={"extracted": extracted, "service": evidence.service,
+                         "character": voice.character(body.character), "replyService": reply_service}))
     finish(db, task)
     db.expire_all()
     return task_view(db, get_task(db, task_id, user))

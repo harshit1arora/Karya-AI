@@ -3,8 +3,9 @@
 import { WorkerGuide, WorkProfile, ReportSummary } from "@/components/WorkerGuide";
 import { useContext, useCallback, useEffect, useRef, useState } from "react";
 import { enqueueCommand, queuedCommands, removeQueuedCommand, replaceQueuedCommand, type QueuedCommand } from "@/lib/idb";
-import { ApiError, configured, download, executeQueued, mutate, request,
-  upload, type LivePack, type LiveTask } from "@/lib/live-api";
+import { ApiError, changedTasks, configured, download, executeQueued, mutate, request,
+  upload, type LivePack, type LiveTask, type TaskVersion } from "@/lib/live-api";
+import { workerLang } from "@/lib/voice/workspace";
 
 type Identity = { id: string; name: string; role: "worker" | "reviewer" | "admin"; qualification?: string };
 type PackSummary = Pick<LivePack, "id" | "version" | "title" | "synthetic">;
@@ -64,6 +65,9 @@ export default function LiveWorkspace() {
   const recorder = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
   const [recording, setRecording] = useState(false);
+  const [companion, setCompanion] = useState<"Mira" | "Arin">();
+  const character = companion ?? (profile?.character === "Arin" ? "Arin" : "Mira");
+  const lang = workerLang(profile);
 
   const selectTask = useCallback(async (id: string) => {
     const ticket = ++selection.current;
@@ -123,6 +127,40 @@ export default function LiveWorkspace() {
       .catch((e) => { if (!cancelled) setError(message(e)); });
     return () => { cancelled = true; };
   }, [task?.id, task?.version, pack?.version]);
+
+  // Keep worker and reviewer screens in step: poll which tasks changed, then
+  // refetch only those. Paused while this screen is mid-action or offline.
+  const syncing = useRef(false);
+  const syncState = useRef({ tasks, task, busy, switching, recording });
+  syncState.current = { tasks, task, busy, switching, recording };
+  useEffect(() => {
+    if (!identity || !configured()) return;
+    async function sync() {
+      const s = syncState.current;
+      if (syncing.current || s.busy || s.switching || s.recording || !navigator.onLine ||
+          document.visibilityState !== "visible") return;
+      syncing.current = true;
+      try {
+        const latest = await request<TaskVersion[]>("/api/v1/tasks/versions");
+        const changed = changedTasks(s.tasks, latest);
+        if (!changed.length) return;
+        const fresh = syncState.current;
+        if (fresh.busy || fresh.switching || fresh.recording) return;
+        setTasks(await request<LiveTask[]>("/api/v1/tasks"));
+        if (fresh.task && changed.includes(fresh.task.id)) {
+          const next = await request<LiveTask>(`/api/v1/tasks/${fresh.task.id}`);
+          setTask(current => current?.id === next.id && current.version < next.version ? next : current);
+        }
+      } catch { /* the next tick retries; actions still report their own errors */ }
+      finally { syncing.current = false; }
+    }
+    const timer = setInterval(() => void sync(), 15000);
+    const wake = () => void sync();
+    window.addEventListener("focus", wake);
+    document.addEventListener("visibilitychange", wake);
+    return () => { clearInterval(timer); window.removeEventListener("focus", wake);
+                   document.removeEventListener("visibilitychange", wake); };
+  }, [identity]);
 
   useEffect(() => {
     const onOnline = () => { if (!busy && !switching) void replay(); };
@@ -226,7 +264,7 @@ export default function LiveWorkspace() {
     if (!task) return;
     const id = crypto.randomUUID();
     const command = { taskId: task.id, baseVersion: task.version, path: "/turns",
-                      voice: { stepId: task.currentStepId, file: blob, name, lang: "hi-IN" } };
+                      voice: { stepId: task.currentStepId, file: blob, name, lang, character } };
     if (!navigator.onLine) {
       await queue(command, id);
       return;
@@ -236,7 +274,7 @@ export default function LiveWorkspace() {
       const withAudio = await upload(task, task.currentStepId, "audio", "Spoken note", blob, name, `${id}-upload`);
       setTask(withAudio);
       const evidenceId = withAudio.evidence[withAudio.evidence.length - 1]?.id;
-      setTask(await mutate(withAudio, "/turns", { evidenceId, lang: "hi-IN" }, `${id}-turn`));
+      setTask(await mutate(withAudio, "/turns", { evidenceId, lang, character }, `${id}-turn`));
     } catch (e) {
       if (e instanceof TypeError) await queue(command, id);
       else setError(message(e));
@@ -308,7 +346,8 @@ export default function LiveWorkspace() {
         {configured() && !identity && !error && <p className="text-sm opacity-70">Loading your assignments...</p>}
 
         {identity && <>
-          {identity.role==="worker" && <WorkerGuide profile={profile} task={task} pack={pack} recording={recording} busy={busy || switching} report={!!showReport} />}
+          {identity.role==="worker" && <WorkerGuide profile={profile} task={task} pack={pack} recording={recording} busy={busy || switching} report={!!showReport}
+                                       character={character} onCharacter={setCompanion} />}
           <div className="flex flex-wrap items-center gap-2">
             <span className="badge badge-outline">{identity.name} · {identity.role}</span>
             <span className={`badge ${typeof navigator !== "undefined" && navigator.onLine ? "badge-success" : "badge-warning"}`}>{typeof navigator !== "undefined" && navigator.onLine ? "Online" : "Offline"}</span>
@@ -431,7 +470,7 @@ export default function LiveWorkspace() {
                 </div>}
                 <form className="flex flex-col gap-2 sm:flex-row" onSubmit={async (event) => {
                   event.preventDefault();
-                  if (note.trim() && await act("/turns", { text: note.trim(), evidenceId: transcriptEvidenceId || undefined, lang: "hi-IN" })) {
+                  if (note.trim() && await act("/turns", { text: note.trim(), evidenceId: transcriptEvidenceId || undefined, lang, character })) {
                     setNote(""); setTranscriptEvidenceId("");
                   }
                 }}>

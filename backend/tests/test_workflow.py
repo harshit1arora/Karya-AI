@@ -75,6 +75,20 @@ def photo():
     return output.getvalue()
 
 
+def tone(seconds=1.2):
+    import math
+    import struct
+    import wave
+    output = io.BytesIO()
+    with wave.open(output, "wb") as audio:
+        audio.setnchannels(1)
+        audio.setsampwidth(2)
+        audio.setframerate(16000)
+        audio.writeframes(b"".join(struct.pack("<h", int(6000 * math.sin(i / 8)))
+                                   for i in range(int(16000 * seconds))))
+    return output.getvalue()
+
+
 def test_pack_validation_rejects_unknown_formula_name():
     raw = json.loads((Path(__file__).parents[1] / "packs/synthetic-meter.json").read_text())
     raw["fields"][1]["sourceKind"] = "calculated"
@@ -350,9 +364,10 @@ def test_audio_is_retained_when_speech_service_is_missing(client, monkeypatch):
         "assigneeId": "worker", "reviewerId": "reviewer"}).json()
     acting["id"] = "worker"
     path = f"/api/v1/tasks/{task['id']}"
-    content = b"recorded-audio-for-local-test"
+    # A real tone, so the result doesn't depend on whether ffmpeg is installed.
+    content = tone()
     uploaded = command(api, path + "/evidence", task["version"],
-        files={"file": ("note.webm", content, "audio/webm")},
+        files={"file": ("note.wav", content, "audio/wav")},
         data={"step_id": "identity", "type": "audio", "label": "Spoken serial"})
     assert uploaded.status_code == 200, uploaded.text
     task = uploaded.json()
