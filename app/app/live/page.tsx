@@ -1,5 +1,7 @@
 "use client";
 
+import { RoomInput } from "@/components/VoiceRoom";
+import { Workspace,SpaceHeader } from "@/components/Workspace";
 import { roleTasks } from "@/lib/role-tasks";
 import { WorkerGuide, WorkProfile, ReportSummary } from "@/components/WorkerGuide";
 import { useContext, useCallback, useEffect, useRef, useState } from "react";
@@ -33,6 +35,8 @@ function useDraft<T>(key: string, empty: T) {
 
 export default function LiveWorkspace() {
   const profile = useContext(WorkProfile);
+  const [details,showDetails]=useState(false);
+  const [working,setWorking]=useState(false);
   const focus = profile?.profession ? roleTasks(profile.profession) : undefined;
   const [validation,setValidation] = useState<{id:string;version:number;ready:boolean}>();
   const [editing,setEditing] = useState("");
@@ -333,16 +337,62 @@ export default function LiveWorkspace() {
   const ready = task && (task.readyForReview ?? (validation?.id === task.id && validation.version === task.version && validation.ready));
   const showReport = locked || (ready && editing !== taskKey && !hasDraft);
   const needsFix = editable && (task?.correction || (task?.state==="In Progress" && task.reviewer.remarks));
+  const onHome=identity?.role==="worker" && !working;
+  const feedback=task?.correction?.resolved ? "" : needsFix && task?.reviewer.remarks;
+  const refreshList=()=>{setError("");void refresh(task?.id).catch(e=>setError(message(e)))};
   const canSubmit = ready && !taskPending && !failures.length && !hasDraft && !recording;
+  const immersive=working && editable && !details && !showReport && !!task && !!pack && identity?.role==="worker";
+  async function recordNote(){
+                  if (note.trim() && await act("/turns", { text: note.trim(), evidenceId: transcriptEvidenceId || undefined, lang, character })) {
+                    setNote(""); setTranscriptEvidenceId("");
+                  }
+  }
+  const audioSelect=task && task.evidence.some((e) => e.type === "audio" && !e.transcript) && <select className="select w-full" value={transcriptEvidenceId}
+                  onChange={(event) => setTranscriptEvidenceId(event.target.value)}>
+                  <option value="">Typed note without an audio clip</option>
+                  {task.evidence.filter((e) => e.type === "audio" && !e.transcript).map((e) => <option key={e.id} value={e.id}>Attach typed transcript to {e.label} · {e.id.slice(-6)}</option>)}
+                </select>;
+  const room=immersive && task ? {
+    back:()=>setWorking(false),details:()=>showDetails(true),
+    notice:<>{error&&<p role="alert">{error}</p>}{notice&&<p>{notice}</p>}{feedback&&<p>{feedback}</p>}</>,
+    composer:<>
+      <div className="room-options">
+        {audioSelect}
+        <button disabled={busy||recording||switching} onClick={()=>showDetails(true)}>Check evidence</button>
+        <button disabled={busy||recording||switching||taskPending||hasDraft||failures.some(r=>r.stepId===task.currentStepId)}
+          onClick={()=>void act(`/steps/${task.currentStepId}/complete`)}>Complete step</button>
+      </div>
+      <RoomInput value={note} onText={setNote} send={()=>void recordNote()} disabled={busy||switching||recording}
+        listening={recording} toggle={()=>void toggleRecording()} micDisabled={busy||switching}
+        placeholder="Speak or type an observation" micLabel={recording?"Stop recording":"Record voice"} sendLabel="Record note"
+        file={{label:"Photo or document",accept:"image/png,image/jpeg,image/webp,application/pdf",
+          upload:file=>void capture(file,file.type==="application/pdf"?"document":"photo")}}/>
+    </>
+  }:undefined;
   return (
     <>
       <link rel="stylesheet" href="/daisyui.css" />
       <link rel="stylesheet" href="/assignment.css" />
+      {onHome && identity ? <Workspace name={profile?.displayName || identity.name} profession={profile?.profession || "Other field work"} companion={character} change={setCompanion}
+       label={task ? (pack?.synthetic?"Practice task":"Assigned task")+" / "+task.code:"Assignments"}
+       title={switching?"Opening your assignment":task?.title || (error?"Unable to load your task":"No assignments yet")}
+       status={switching || !task ? undefined : task.state==="Reviewed" ? "Approved" : locked ? "Submitted" : feedback ? "Changes requested" : showReport ? "Ready to submit" : undefined}
+       description={switching?"Checking your progress...":!task?"New tasks from your coordinator will appear here.":locked?(task.state==="Reviewed"?(task.reviewer.remarks || "Review complete"):"Submitted for expert review"):feedback || (showReport?"Check your observations and evidence before submitting.":currentStep?.instruction || currentStep?.title || "Open your task to see what comes next.")}
+       action={!task?"Check for assignments":locked?"View report":showReport?"Review report":feedback?"Fix observation":(task.state==="Assigned"?"Start":"Continue")+" with "+character}
+       open={task?()=>{showDetails(false);setWorking(true)}:refreshList} disabled={busy||switching}
+       steps={pack?.steps||[]} progress={task?.stepStatus} current={showReport?undefined:task?.currentStepId}
+       notice={<>{error&&<p role="alert">{error}</p>}{pending>0&&<p role="status">{pending} changes waiting to sync. Open your task to check them.</p>}</>}>
+       {tasks.length>1 && <label>Assignment <select value={task?.id||""} disabled={busy||switching} onChange={e=>void selectTask(e.target.value)}>{!task&&<option value="" disabled>Choose a task</option>}{tasks.map(t=><option key={t.id} value={t.id}>{t.code} / {t.title} / {t.state}</option>)}</select></label>}
+       {task && <button onClick={refreshList} disabled={busy||switching}>Refresh assignments</button>}
+      </Workspace> : <>
+      {!room&&<SpaceHeader/>}
       <div className="mx-auto max-w-6xl space-y-5 px-4 py-6 sm:px-6">
+        {!room&&<>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div><h1 className="text-2xl font-semibold">{identity?.role==="worker"?"My assignments":"Assignment workspace"}</h1>
             <p className="text-sm opacity-70">{identity?.role==="worker"?profile?.profession:"Tasks and expert review"}</p></div>
-          <div className="flex gap-2"><a className="btn btn-sm" href="/app/profile">Profile</a></div>
+          {identity?.role==="worker" && <button className="btn btn-sm" disabled={recording||busy||switching} onClick={()=>setWorking(false)}>Back to dashboard</button>}
+          {details && editable && !showReport && <button className="btn btn-primary" disabled={busy||recording||switching} onClick={()=>showDetails(false)}>Return to Copilot</button>}
         </div>
 
         {!configured() && <div role="alert" className="alert alert-warning">The backend URL is not configured for this deployment yet.</div>}
@@ -351,14 +401,15 @@ export default function LiveWorkspace() {
 
         {configured() && !identity && !error && <p className="text-sm opacity-70">Loading your assignments...</p>}
 
-        {identity && <>
-          {identity.role==="worker" && <WorkerGuide profile={profile} task={task} pack={pack} recording={recording} busy={busy || switching} report={!!showReport}
+        </>}
+          {identity?.role==="worker" && <WorkerGuide room={room} profile={profile} task={task} pack={pack} recording={recording} busy={busy || switching} report={!!showReport}
                                        character={character} onCharacter={setCompanion} />}
+        {identity && !room && <>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="badge badge-outline">{identity.name} · {identity.role}</span>
-            <span className={`badge ${typeof navigator !== "undefined" && navigator.onLine ? "badge-success" : "badge-warning"}`}>{typeof navigator !== "undefined" && navigator.onLine ? "Online" : "Offline"}</span>
+            {identity.role!=="worker" && <span className="badge badge-outline">{identity.name} · {identity.role}</span>}
+            {(identity.role!=="worker" || pending>0 || !navigator.onLine) && <><span className={`badge ${typeof navigator !== "undefined" && navigator.onLine ? "badge-success" : "badge-warning"}`}>{typeof navigator !== "undefined" && navigator.onLine ? "Online" : "Offline"}</span>
             <span className={`badge ${pending ? "badge-warning" : "badge-success"}`}>{pending} pending sync</span>
-            <button className="btn btn-sm" onClick={() => void replay()} disabled={busy || switching || recording || !navigator.onLine || !pending}>Sync now</button>
+            <button className="btn btn-sm" onClick={() => void replay()} disabled={busy || switching || recording || !navigator.onLine || !pending}>Sync now</button></>}
             <button className="btn btn-sm" onClick={() => {
               setError("");
               void refresh(task?.id).catch(e => setError(message(e)));
@@ -440,7 +491,7 @@ export default function LiveWorkspace() {
             </div></div>
 
             {switching && <p role="status">Opening task…</p>}
-            {task && pack && !switching && <fieldset key={task.id} disabled={busy} className="min-w-0 space-y-4 assignment-body">
+            {task && pack && !switching && <fieldset key={task.id} disabled={busy} className="min-w-0 space-y-4 assignment-body rb-live">
               <div className="card card-border bg-base-100"><div className="card-body">
                 <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="card-title">{task.title}</h2><span className="badge">{task.state} · v{task.version}</span></div>
                 <p className="text-sm">{pack.title} · v{pack.version}</p>
@@ -460,8 +511,8 @@ export default function LiveWorkspace() {
                   </>}
                 </div>}
                 {task.synthetic && <div role="alert" className="alert alert-warning">Synthetic task data. This is not an official organizer checklist.</div>}
-                <div className="flex flex-wrap gap-2">{[...pack.steps].sort((a, b) => a.order - b.order).map((step) =>
-                  <span className={`badge ${step.id === task.currentStepId ? "badge-primary" : "badge-outline"}`} key={step.id}>{step.title}: {task.stepStatus[step.id]}</span>)}</div>
+                <details><summary>Checklist progress</summary><div className="flex flex-wrap gap-2">{[...pack.steps].sort((a, b) => a.order - b.order).map((step) =>
+                  <span className={`badge ${step.id === task.currentStepId ? "badge-primary" : "badge-outline"}`} key={step.id}>{step.title}: {task.stepStatus[step.id]}</span>)}</div></details>
               </div></div>
 
               {(showReport || identity.role!=="worker") && <ReportSummary task={task} pack={pack} />}
@@ -477,18 +528,12 @@ export default function LiveWorkspace() {
                 </div>}
                 <form className="flex flex-col gap-2 sm:flex-row" onSubmit={async (event) => {
                   event.preventDefault();
-                  if (note.trim() && await act("/turns", { text: note.trim(), evidenceId: transcriptEvidenceId || undefined, lang, character })) {
-                    setNote(""); setTranscriptEvidenceId("");
-                  }
+                  await recordNote();
                 }}>
                   <input className="input w-full" placeholder="Speak or type an observation" value={note} onChange={(e) => setNote(e.target.value)} />
                   <button className="btn" disabled={busy || !note.trim()}>Record note</button>
                 </form>
-                {task.evidence.some((e) => e.type === "audio" && !e.transcript) && <select className="select w-full" value={transcriptEvidenceId}
-                  onChange={(event) => setTranscriptEvidenceId(event.target.value)}>
-                  <option value="">Typed note without an audio clip</option>
-                  {task.evidence.filter((e) => e.type === "audio" && !e.transcript).map((e) => <option key={e.id} value={e.id}>Attach typed transcript to {e.label} · {e.id.slice(-6)}</option>)}
-                </select>}
+                {audioSelect}
                 <div className="flex flex-wrap gap-2"><button className={`btn ${recording ? "btn-error" : ""}`} onClick={() => void toggleRecording()} disabled={busy}>
                   {recording ? "Stop recording" : "Record voice"}</button>
                   <label className="text-sm">Photo or document<input className="file-input mt-1 w-full" type="file" accept="image/png,image/jpeg,image/webp,application/pdf"
@@ -497,11 +542,12 @@ export default function LiveWorkspace() {
               </div></div>}
 
               <div className="card card-border bg-base-100"><div className="card-body">
-                <h2 className="card-title">Evidence and values</h2>
-                <div className="space-y-2">{task.evidence.map((item) => <div key={item.id} id={"proof-"+item.id} className="rounded-lg border p-2 text-sm">
+                <h2 className="card-title">Attached evidence</h2>{!task.evidence.length&&<p>No sources attached yet.</p>}
+                <div className="rb-files">{task.evidence.map((item) => <div key={item.id} id={"proof-"+item.id} className="rounded-lg border p-2 text-sm">
                   <div className="flex flex-wrap gap-2"><strong>{item.label}</strong><span className="badge badge-outline">{item.type}</span>
                     <span className="badge badge-outline">{item.quality}</span><span className="badge badge-outline">{item.status}</span></div>
-                  <div className="text-xs opacity-60">{item.id} · {item.stepId}</div>
+                  <small>{pack.steps.find(step=>step.id===item.stepId)?.title||item.stepId} · {item.id.slice(-6)}</small>
+                  {item.supersededBy&&<p>Replaced by a newer source</p>}
                   {item.transcript && <p>{item.transcript}</p>}
                   {item.dataUrl && item.type === "photo" && <img src={item.dataUrl} alt={item.label} className="mt-2 max-h-48 rounded object-contain" />}
                   {item.dataUrl && item.type === "audio" && <audio className="mt-2 w-full" controls src={item.dataUrl} />}
@@ -512,7 +558,7 @@ export default function LiveWorkspace() {
                     <label className="mt-2 block text-xs">Retake photo<input className="file-input file-input-sm mt-1 w-full" type="file" accept="image/png,image/jpeg,image/webp"
                       onChange={(event) => { const file = event.target.files?.[0]; if (file) void capture(file, "photo", item.id); event.target.value = ""; }} /></label>}
                 </div>)}</div>
-                <div className="space-y-3">{pack.fields.filter(field=>!editable || showReport || editing===taskKey || needsFix || field.stepId===task.currentStepId || (task.stepStatus[field.stepId]==="completed" && failures.some(r=>r.stepId===field.stepId))).map((field) => {
+                {!showReport&&<div className="space-y-3">{pack.fields.filter(field=>!editable || showReport || editing===taskKey || needsFix || field.stepId===task.currentStepId || (task.stepStatus[field.stepId]==="completed" && failures.some(r=>r.stepId===field.stepId))).map((field) => {
                   const state = task.fields[field.id];
                   const usable = task.evidence.filter((e) => !e.supersededBy && e.stepId === field.stepId && e.status === "ready" && !["blurred", "dark", "glare", "unreadable"].includes(e.quality));
                   const fieldCandidates = candidates[field.id] || [];
@@ -542,7 +588,7 @@ export default function LiveWorkspace() {
                         <button className="btn btn-xs" disabled={busy} onClick={() => void act(`/fields/${field.id}/confirm`, { candidateId: candidate.id })}>Confirm</button>}
                     </div>)}
                   </div>;
-                })}</div>
+                })}</div>}
               </div></div>
 
               {editable && task.conflicts.some((c) => !c.resolved) && <div className="card card-border bg-base-100"><div className="card-body">
@@ -579,14 +625,14 @@ export default function LiveWorkspace() {
               {identity.role === "reviewer" && task.state === "Expert Review" && <div className="card card-border bg-base-100"><div className="card-body space-y-2">
                 <h2 className="card-title">Expert conclusion</h2>
                 <p className="text-sm">Signing as {identity.name} · {identity.qualification || "Qualification missing"}</p>
-                <textarea className="textarea w-full" placeholder="Professional conclusion" value={reviewConclusion} onChange={(e) => setReviewConclusion(e.target.value)} />
+                <textarea aria-label="Professional conclusion" className="textarea w-full" placeholder="Professional conclusion" value={reviewConclusion} onChange={(e) => setReviewConclusion(e.target.value)} />
                 <label>Step to correct
                   <select className="select w-full" value={returnStep} onChange={e=>setReturnStep(e.target.value)}>
                     <option value="">Choose a step if returning this report</option>
                     {pack.steps.map(s=><option key={s.id} value={s.id}>{s.title}</option>)}
                   </select>
                 </label>
-                <textarea className="textarea w-full" placeholder="Remarks or reason for return" value={reviewRemarks} onChange={(e) => setReviewRemarks(e.target.value)} />
+                <textarea aria-label="Remarks or reason for return" className="textarea w-full" placeholder="Remarks or reason for return" value={reviewRemarks} onChange={(e) => setReviewRemarks(e.target.value)} />
                 <div className="card-actions justify-end">
                   <button className="btn" disabled={busy || !returnStep || !reviewRemarks.trim()} onClick={() => void act("/review", { decision: "return", stepId:returnStep, remarks: task.readyForReview===undefined ? (pack.steps.find(s=>s.id===returnStep)?.title+" · "+reviewRemarks) : reviewRemarks })}>Return</button>
                   <button className="btn btn-primary" disabled={busy || !identity.qualification || !reviewConclusion.trim()}
@@ -600,6 +646,7 @@ export default function LiveWorkspace() {
           </div>
         </>}
       </div>
+      </>}
     </>
   );
 }

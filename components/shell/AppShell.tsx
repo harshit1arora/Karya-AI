@@ -142,6 +142,11 @@ export function AppShell({
         studio={{selectPack,changeCompanion:setCompanion,alternate:profile.profession==="Doctor"?"Case notes":"My assignment",voice:profile.voice}}/>
     </main></WorkProfile.Provider>
   }
+  if (home || path==="/app/settings" || path==="/app/review" || path==="/app/profile" || path==="/app/live") {
+    return <WorkProfile.Provider value={profile}>
+      {home ? <RoleHome key={profile.profession} profile={profile} name={name} companion={companion} change={setCompanion} callNumber={callNumber} reviewer={reviewer}/> : children}
+    </WorkProfile.Provider>
+  }
   const scoped =
     profile.profession !== "Maintenance technician" &&
     !["/app/profile", "/app/settings", "/app/review", "/app/live", "/app/organizer"].includes(path);
@@ -160,7 +165,7 @@ export function AppShell({
   ];
   return (
     <div className="worker-layout">
-      {(home || !(scoped && profile.profession === "Doctor")) && (
+      {!(scoped && profile.profession === "Doctor") && (
         <aside className="worker-side">
           <Link className="side-brand" href="/app">
             <Brand />
@@ -194,7 +199,7 @@ export function AppShell({
       <main className="worker-content">
         <WorkProfile.Provider value={profile}>
           {path==="/app/copilot"&&legacy&&profile.profession!=="Doctor"&&<button onClick={()=>setLegacy(false)}>Open organizer checklist</button>}
-          {home ? <RoleHome key={profile.profession} profile={profile} name={name} companion={companion} change={setCompanion} callNumber={callNumber} /> : scoped ? (
+          {scoped ? (
             <RoleArea
               openChecklist={path==="/app/copilot"?()=>setLegacy(false):undefined}
               companion={path==="/app/copilot"?companion:undefined}

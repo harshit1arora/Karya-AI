@@ -1,4 +1,5 @@
 "use client";
+import {ReportBook} from "@/components/ReportBook";
 import {workspaceId} from "@/lib/workspace-key";
 import {blocker} from "@/lib/report-policy";
 
@@ -138,8 +139,7 @@ export default function DossierPage() {
   const photos = task.evidence.filter((e) => e.type === "photo" && !e.supersededBy);
 
   const problem=blocker(task);
-  const attached=task.evidence.filter(e=>!e.supersededBy);
-  const recorded=TASK_PACK.fields.filter(f=>task.fields[f.id]?.value!=null);
+
   const issues=outcomes.filter(o=>o.result==="fail" || o.result==="warn");
   const sent=["Expert Review","Reviewed"].includes(task.state);
   function revisit(stepId?:string){
@@ -150,9 +150,7 @@ export default function DossierPage() {
   }
   return (
     <div className="space-y-3">
-      <div className="worker-report no-print"><small className="section-label">{task.synthetic?"Practice report":"Field report"} · {task.site}</small><h1>{task.title}</h1>
-      <section><h2>What you recorded</h2>{!recorded.length&&<p>No observations recorded yet.</p>}<dl>{recorded.map(f=>{const v=task.fields[f.id];return <div key={f.id}><dt>{f.label}</dt><dd>{String(v.value)} {v.unit}{v.evidenceId&&attached.some(e=>e.id===v.evidenceId)&&<a href={"#attachment-"+v.evidenceId}>View source</a>}</dd></div>})}</dl></section>
-      <section><h2>Attached evidence <small>({attached.length})</small></h2>{!attached.length&&<p>No evidence attached yet.</p>}{attached.map(e=><details key={e.id} id={"attachment-"+e.id}><summary>{e.label} <small>· {e.type}</small></summary>{e.dataUrl&&["photo","document"].includes(e.type)&&<img src={e.dataUrl} alt={e.label}/>}{e.dataUrl?.startsWith("data:audio/")&&<audio controls src={e.dataUrl}/>}<p>{e.transcript||e.notes||e.label}</p><small>Quality: {e.quality}</small></details>)}</section>
+      <div className="worker-report no-print"><ReportBook task={task}/>
       <section><h2>{sent?"Issues in this report":"What needs attention"}</h2>{issues.length===0?<p>No issues flagged by the task checks.</p>:<ul>{issues.map(o=><li key={o.ruleId}><strong>{o.reason||o.description}</strong><p>{o.resolution}</p>{!sent&&<Link href={o.stepId?"/app/copilot":"/app/validation"} onClick={()=>revisit(o.stepId)}>Check {o.stepId?"step":"issue"} →</Link>}</li>)}</ul>}</section>
       {!sent&&problem&&<p role="alert">{problem}</p>}{sent?<p role="status">{task.state==="Reviewed"?"Reviewed":"Submitted for review"}</p>:<button className="worker-button" disabled={saving||!!problem} onClick={async ()=>{
         setSaving(true);setError("");

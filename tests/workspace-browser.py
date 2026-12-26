@@ -9,22 +9,6 @@ import tempfile
 from playwright.sync_api import sync_playwright, expect
 
 
-def avatar_layout(browser, width, height):
-    page = browser.new_page(viewport={"width":width, "height":height})
-    page.set_content("""<section class="studio checklistStudio">
-      <div class="checkStage"><div class="actor">
-        <canvas width="400" height="400"></canvas>
-      </div></div>
-    </section>""")
-    for path in ["components/doctor.css", "components/task-studio.css"]:
-        page.add_style_tag(path=path)
-    actor = page.locator(".actor").bounding_box()
-    canvas = page.locator(".actor canvas").bounding_box()
-    for key in ("x","y","width","height"):
-        assert abs(actor[key]-canvas[key]) < 1, (key, actor, canvas)
-    page.close()
-
-
 def workspace(browser, bundle, width, height):
     page = browser.new_page(viewport={"width": width, "height": height})
     expect.set_options(timeout=15000)
@@ -47,9 +31,11 @@ def workspace(browser, bundle, width, height):
     def respond(route):
         url = route.request.url.split("4186")[-1]
         if url == "/":
-            return route.fulfill(content_type="text/html", body='<meta charset="utf-8"><div id="root"></div><script src="/live.js"></script>')
+            return route.fulfill(content_type="text/html", body='<meta charset="utf-8"><link rel="stylesheet" href="/live.css"><div id="root"></div><script src="/live.js"></script>')
         if url == "/live.js":
             return route.fulfill(path=bundle, content_type="application/javascript")
+        if url == "/live.css":
+            return route.fulfill(path=bundle.with_suffix(".css"), content_type="text/css")
         if url == "/assignment.css":
             return route.fulfill(path="public/assignment.css", content_type="text/css")
         if url == "/daisyui.css":
@@ -142,7 +128,14 @@ def workspace(browser, bundle, width, height):
     page.reload()
     page.get_by_text("Retake the meter photo").wait_for()
     expect(button("Resubmit for review")).to_have_count(0)
-    button("Switch to Arin").click()
+    button("Fix observation").click()
+    button("Arin").click()
+    expect(button("Arin")).to_have_attribute("aria-pressed","true")
+    canvas=page.locator(".room-face canvas").bounding_box()
+    composer=page.locator(".room-composer").bounding_box()
+    assert canvas["width"]>100 and canvas["y"]+canvas["height"]<=composer["y"]
+    assert composer["y"]+composer["height"]<=height and composer["x"]>=0
+    button("Task details").click()
     expect(button("Switch to Mira")).to_be_visible()
     note = page.get_by_placeholder("Speak or type an observation")
     note.fill("Note A")
@@ -169,6 +162,8 @@ def workspace(browser, bundle, width, height):
     expect(note).to_have_value("Note A")
     switch("B")
     expect(page.get_by_text("Report preview", exact=True)).to_be_visible()
+    expect(page.locator(".rb-banner")).to_contain_text("Report preview")
+    assert page.locator(".rb-book").evaluate("el=>el.scrollWidth<=el.clientWidth+1")
     expect(button("Submit for review")).to_be_enabled()
     button("Edit observations").click()
     expect(note).to_have_value("")
@@ -187,6 +182,8 @@ def workspace(browser, bundle, width, height):
     task.update(state="Assigned", reviewer={}, evidence=[], stepStatus={"read":"not-started"},
                 validation=[dict(ruleId="required",stepId="read",result="fail",reason="Check the missing seal observation")])
     page.reload()
+    page.locator(".role-intro .space-action").click()
+    button("Task details").click()
     expect(button("Complete step")).to_be_disabled()
     page.get_by_text("Check the missing seal observation").first.wait_for()
     page.get_by_label("Photo or document").set_input_files(dict(name="meter.png",mimeType="image/png",buffer=b"fixture"))
@@ -214,7 +211,9 @@ def workspace(browser, bundle, width, height):
             page.get_by_text("Reviewed report",exact=True).wait_for()
         role="worker"
         page.reload()
+        page.locator(".role-intro .space-action").click()
         if answer=="false":
+            button("Task details").click()
             page.get_by_text("Recheck the seal",exact=False).first.wait_for()
     page.get_by_text("Checked against the photo").wait_for()
     expect(button("Submit for review")).to_have_count(0)
@@ -233,6 +232,5 @@ define:{"process.env.NEXT_PUBLIC_BACKEND_URL":JSON.stringify("http://127.0.0.1:4
 """,str(bundle)],check=True)
     browser = playwright.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH"))
     for size in [(1366,768),(390,844),(320,640)]:
-        avatar_layout(browser,*size)
         workspace(browser,bundle,*size)
     browser.close()

@@ -1,322 +1,280 @@
-.welcomeStudio, body:has(.public-home) {
-  --plum: #382340;
-  --sunset: radial-gradient(ellipse at 40% 60%, #ffe0ae, transparent 48%),
-    linear-gradient(#9a83b1, #faa89e 44%, #ffdc96 80%);
-}
-.welcomeStudio {
-  position: fixed;
-  z-index: 150;
-  inset: 0;
-  background: #fffaf4;
-  color: #302337;
+.setup-frame {
+  width: min(1080px, 92%);
+  margin: clamp(24px, 5vh, 64px) auto 0;
   display: grid;
-  grid-template-columns: 56fr 44fr;
-  overflow: auto;
-  font-family: "Inter Tight", system-ui, sans-serif;
-  color-scheme: light;
+  grid-template-columns: 1fr 1.35fr;
+  grid-template-areas: "portrait questions";
+  align-items: center;
+  gap: 5%;
 }
-.welcomeBody {
-  padding: clamp(20px, 4vh, 46px) 8%;
-  display: flex;
-  flex-direction: column;
+.setup-portrait {
+  grid-area: portrait;
+}
+.setup-portrait .space-bust {
+  width: min(100%, 365px);
+}
+.setup-card {
+  grid-area: questions;
+  background: var(--surface);
+  box-shadow: 0 18px 60px #1818270b;
+  border: 1px solid var(--line);
+  border-radius: 28px;
+  padding: clamp(24px, 3vw, 40px);
   min-width: 0;
 }
-.welcomeBody header,
-.welcomeBody header span,
-.wizardButtons,
-.wizardButtons button,
+.setup-card h1 {
+  margin: 12px 0;
+  font-size: clamp(32px, 3.2vw, 44px);
+}
+.setup-card p {
+  font-size: 16px;
+}
+.setup-card p + p {
+  font-size: 14px;
+  margin-top: 10px;
+}
+.wizardProgress,
 .choiceLine button,
+.wizardButtons,
 .profileRow {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
 }
-.welcomeBody header {
-  justify-content: space-between;
+.wizardProgress {
+  gap: 6px;
+  margin-bottom: 26px;
 }
-.welcomeBody header span {
-  font-size: 20px;
-  letter-spacing: -0.05em;
-  font-weight: 700;
+.wizardProgress i {
+  height: 5px;
+  background: var(--line);
+  flex: 1;
+  border-radius: 20px;
 }
-.welcomeBody header span svg {
-  background: var(--plum);
-  border-radius: 12px;
-  color: #ffbd98;
-  padding: 7px;
-  width: 39px;
-  height: 39px;
+.wizardProgress .active {
+  background: var(--yellow);
 }
-.welcomeBody main {
-  width: 100%;
-  max-width: 540px;
-  margin: auto;
-  padding: 30px 0;
-  animation: riseStudio 0.28s ease-out;
-}
-@keyframes riseStudio {
-  from {
-    opacity: 0;
-    transform: translateY(9px);
-  }
-}
-.welcomeBody main small {
-  letter-spacing: 2px;
-  font-size: 11px;
-  font-weight: 700;
-  color: #8a4657;
-}
-.welcomeBody h1,
-.welcomeWords {
-  font:
-    normal clamp(38px, 4vw, 62px)/1.04 "Instrument Serif",
-    Georgia,
-    serif;
-  letter-spacing: -0.035em;
-  margin: 10px 0;
-}
-.welcomeBody p,
-.welcomeBody em {
-  color: #705f70;
-  font-size: 16px;
-  font-style: normal;
-  line-height: 1.5;
-}
-.welcomeBody .options {
+.setup-card .options {
   display: grid;
   gap: 10px;
-  margin-top: 26px;
+  margin: 22px 0;
 }
-.welcomeBody .profession,
-.welcomeBody .ageBand,
-.welcomeBody .character {
+.setup-card :is(.profession, .ageBand, .character) {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .choiceLine button,
-.profileRow,
-.welcomeBody label input,
-.welcomeBody select {
+.setup-card .profileRow {
   width: 100%;
-  border: 1px solid #e4d8d3;
-  border-radius: 18px;
-  background: #ffffffb0;
-  padding: 16px;
   text-align: left;
-  font-weight: 550;
+  border: 1px solid var(--line);
+  padding: 12px;
   min-height: 58px;
+  border-radius: 15px;
+  font-weight: 600;
   height: 100%;
+  line-height: 1.25;
+  font-size: 15px;
 }
 .choiceLine button:hover,
-.profileRow:hover {
-  border-color: #b98685;
+.setup-card .profileRow:hover {
+  border-color: var(--line-strong);
+  background: var(--elevated);
 }
-.choiceLine button[aria-checked="true"] {
-  background: #ffe3d1;
-  border-color: #a85848;
-  box-shadow: inset 0 0 0 1px #a85848;
+.choiceLine svg,
+.profileRow svg {
+  flex: none;
 }
 .choiceLine b {
-  border-radius: 50%;
-  width: 19px;
-  height: 19px;
-  flex: none;
-  border: 1px solid #c6b9b6;
+  margin-left: auto;
+  border-radius: 100%;
+  width: 18px;
+  height: 18px;
   display: grid;
   place-items: center;
+  border: 1px solid var(--line-strong);
+  flex: none;
 }
-.choiceLine span {
-  flex: 1;
+.choiceLine button[aria-pressed="true"] {
+  background: #282831;
+  color: white;
+  border-color: #282831;
+  box-shadow: inset 0 0 0 2px var(--yellow);
+}
+.choiceLine button[aria-pressed="true"] b {
+  border: 0;
+  background: var(--yellow);
+  color: #181820;
 }
 .choiceLine em {
   display: block;
   font-size: 14px;
-  font-weight: 400;
+  line-height: 1.35;
+  font-weight: 450;
+  font-style: normal;
+  margin-top: 4px;
+  opacity: 0.85;
 }
-.choiceLine button[aria-checked="true"] b {
-  background: var(--plum);
-  color: white;
-  border: 0;
-}
-.character button {
+.setup-card .character button {
   flex-direction: column;
-  align-items: center;
-  text-align: center;
   position: relative;
+  text-align: center;
+  padding: 18px 8px;
+  font-size: 19px;
+}
+.character canvas {
+  width: min(100%, 136px);
+  height: auto;
 }
 .character b {
   position: absolute;
-  right: 12px;
-  top: 12px;
-}
-.character canvas {
-  height:auto;
-  width: clamp(82px, 14vw, 175px);
-  aspect-ratio: 1;
-  object-fit: contain;
+  right: 9px;
+  top: 10px;
 }
 .wizardButtons {
-  margin-top: 26px;
+  margin-top: 24px;
 }
-.wizardButtons button {
-  border-radius: 50px;
-  padding: 14px 18px;
-  border: 1px solid #e7deda;
-  justify-content: center;
-}
-.wizardButtons .advance {
-  background: var(--plum);
-  color: #fff;
+.wizardButtons .space-action {
   flex: 1;
-  font-weight: 600;
-  min-height: 54px;
 }
-.wizardButtons button:disabled {
-  opacity: 0.4;
-}
-.wizardProgress {
-  display: flex;
-  gap: 6px;
-  margin-bottom: 22px;
-}
-.wizardProgress i {
-  height: 4px;
-  flex: 1;
-  background: #e9dfd9;
-  border-radius: 6px;
-}
-.wizardProgress .active {
-  background: #ac5366;
-}
-.welcomeStudio aside {
-  position: sticky;
-  top: 0;
-  height: 100dvh;
-  overflow: hidden;
-  background: var(--sunset);
-  isolation: isolate;
-}
-.sunDisc {
-  position: absolute;
-  top: 32%;
-  width: 63%;
-  aspect-ratio: 1;
-  left: 18%;
-  background: linear-gradient(#fff7d7, #ffe7bc66);
+.wizardButtons button[aria-label] {
   border-radius: 50%;
-  box-shadow: 0 0 70px #fff8bc90;
+  height: 52px;
+  width: 52px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
 }
-.vista {
-  position: absolute;
-  bottom: -30%;
-  left: -60%;
-  width: 170%;
-  height: 80%;
-  background: linear-gradient(135deg, #dd8978, #6e406c 50%, #35243d);
-  border-radius: 56% 45% 0 0;
-  transform: rotate(16deg);
-}
-.vista.near {
-  left: -16%;
-  bottom: -38%;
-  transform: rotate(-22deg);
-  background: linear-gradient(190deg, #693a60, #281936 63%);
-}
-.welcomeWords {
-  position: absolute;
-  bottom: 9%;
-  left: 10%;
-  color: #fff5eb;
-}
-.welcomeWords p {
-  font: 400 18px system-ui;
-  letter-spacing: 0;
-  margin-top: 12px;
-}
-.welcomeBody label {
+.setup-card label,
+.setup-card details {
   display: block;
   margin: 18px 0;
+  font-weight: 600;
+  font-size: 15px;
 }
-.welcomeBody label input,
-.welcomeBody select {
-  display: block;
-  margin-top: 8px;
-  height: 50px;
+.setup-card :is(input, select) {
+  margin-top: 6px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  width: 100%;
+  padding: 12px;
+  font-size: 16px;
+  font-weight: 450;
 }
-.profileRow {
-  border: 0;
-  border-bottom: 1px solid #e4d8d3;
-  border-radius: 0;
-  background: none;
-  padding: 12px 0;
-  font-weight: 400;
-}
-.profileRow strong {
-  margin-left: auto;
-  text-align: right;
-  font-weight: 550;
-}
-.welcomeBody summary {
-  margin-top: 20px;
+.setup-card summary {
   cursor: pointer;
 }
+.setup-card .profileRow {
+  margin-top: 8px;
+  min-height: 46px;
+  font-weight: 450;
+  color: var(--muted);
+}
+.setup-card .profileRow strong {
+  margin-left: auto;
+  text-align: right;
+  color: var(--fg);
+  font-weight: 600;
+}
 @media (max-width: 900px) {
-  .welcomeStudio, body:has(.public-home) {
-  --plum: #382340;
-  --sunset: radial-gradient(ellipse at 40% 60%, #ffe0ae, transparent 48%),
-    linear-gradient(#9a83b1, #faa89e 44%, #ffdc96 80%);
-}
-.welcomeStudio {
-    display: block;
+  .setup-frame {
+    grid-template-columns: 1fr 1.8fr;
+    gap: 3%;
   }
-  .welcomeStudio aside {
-    display: none;
-  }
-  .welcomeBody {
-    min-height: 100%;
-    padding: 20px;
-  }
-  .welcomeBody main {
-    padding: 22px 0;
+  .setup-card {
+    padding: 22px;
   }
   .choiceLine button {
-    gap: 8px;
-    font-size: 15px;
-    padding: 13px 10px;
+    gap: 7px;
+    padding: 10px;
   }
-  .profession button svg:not(b svg) {
+}
+@media (max-width: 740px) {
+  .setup-frame {
+    grid-template-areas: "questions";
+    grid-template-columns: 100%;
+    margin: 18px auto;
+    width: min(94%, 540px);
+    position: relative;
+  }
+  .setup-portrait {
+    position: absolute;
+    top: 26px;
+    right: 16px;
+    z-index: 1;
+  }
+  .setup-portrait .space-bust {
+    width: 66px;
+    border-radius: 50%;
+  }
+  .setup-portrait strong {
     display: none;
   }
-  .welcomeBody .profession {
+  .setup-card {
+    padding: 18px;
+    border-radius: 20px;
+  }
+  .setup-card h1 {
+    font-size: 28px;
+    margin: 7px 0 12px;
+    padding-right: 62px;
+  }
+  .setup-card .space-tag {
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    padding-right: 60px;
+    gap: 6px;
+  }
+  .setup-card .space-tag:before {
+    width: 17px;
+  }
+  .setup-card p {
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  .wizardProgress {
+    margin-bottom: 16px;
+  }
+  .setup-card .options {
     gap: 8px;
-  }
-  .welcomeBody h1 {
-    font-size: 37px;
-  }
-  .welcomeBody p {
-    font-size: 15px;
-  }
-}
-@media (max-height: 720px) {
-  .welcomeBody {
-    padding-block: 14px;
-  }
-  .welcomeBody main {
-    padding: 14px 0;
-  }
-  .welcomeBody h1 {
-    font-size: 36px;
+    margin: 17px 0;
   }
   .choiceLine button {
-    min-height: 47px;
-    padding-block: 10px;
+    font-size: 14px;
+    min-height: 56px;
   }
-  .wizardButtons,
-  .welcomeBody .options {
-    margin-top: 14px;
+  .profession button {
+    position: relative;
+    align-items: start;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .profession b {
+    position: absolute;
+    right: 10px;
+    top: 10px;
+  }
+  .wizardButtons {
+    margin-top: 16px;
+  }
+  .setup-card .profileRow {
+    font-size: 14px;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .welcomeBody main {
-    animation: none;
+@media (max-width: 360px) {
+  .setup-card {
+    padding: 14px;
+  }
+  .setup-card h1 {
+    font-size: 24px;
+  }
+  .setup-portrait .space-bust {
+    width: 54px;
+  }
+  .choiceLine button {
+    font-size: 13px;
+  }
+  .choiceLine em {
+    font-size: 13px;
   }
 }

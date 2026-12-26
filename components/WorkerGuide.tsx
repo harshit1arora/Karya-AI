@@ -1,6 +1,9 @@
 "use client";
 
 import { createContext, useEffect, useRef, useState } from "react";
+import {ReportBanner} from "./ReportBook";
+import { VoiceRoom } from "./VoiceRoom";
+import { MessageCircle, ListChecks, Volume2 } from "lucide-react";
 import type { Profile } from "@/lib/professions";
 import type { LiveTask, LivePack } from "@/lib/live-api";
 import { playbackShape } from "@/lib/articulation";
@@ -23,7 +26,7 @@ export function WorkerGuide({
   busy,
   report,
   character,
-  onCharacter,
+  onCharacter, room,
 }: {
   profile: Profile | null;
   task: LiveTask | null;
@@ -32,6 +35,7 @@ export function WorkerGuide({
   busy: boolean;
   report: boolean;
   character?: string;
+  room?: { back:()=>void; details:()=>void; composer:React.ReactNode; notice:React.ReactNode };
   onCharacter?: (name: "Mira" | "Arin") => void;
 }) {
   const [choice, choose] = useState<string>();
@@ -180,6 +184,27 @@ export function WorkerGuide({
     if (next) stop();
   }
 
+  const [chat,showChat]=useState(false);
+  if(room && task && pack) return <VoiceRoom name={name} profession={profile?.profession} mouth={mouth}
+    title={task.title} step={step?.title||task.state} progress={done} total={pack.steps.length}
+    speaking={speaking} listening={recording} busy={busy} locked={busy||recording}
+    muted={muted} toggleMute={toggleMute} back={room.back} backLabel="Back to dashboard"
+    onSwitch={next=>{stop();if(onCharacter)onCharacter(next);else choose(next)}}
+    caption={speaking&&line?line.text:hint}
+    settings={<a href="/app/profile">Profile and preferences</a>}
+    notice={<div className="room-notices">{voiceNote&&<p>{voiceNote}</p>}{room.notice}</div>}
+    panelTitle={chat?"Conversation":undefined} closePanel={()=>showChat(false)}
+    panel={<div className="room-log" role="log">
+      {!task.messages.length&&<p>{hint}</p>}
+      {task.messages.map((m,i)=><p key={i} data-worker={m.role==="worker"}>{m.role==="worker"?"You":"Copilot"} · {m.text}</p>)}
+    </div>}
+    tools={<>
+      <button aria-pressed={chat} onClick={()=>showChat(!chat)}><MessageCircle/>Chat</button>
+      {line&&!muted&&<button disabled={recording} onClick={()=>speaking?stop():say(line.text)}><Volume2/>{speaking?"Stop speaking":"Hear "+name}</button>}
+      <button disabled={busy||recording} onClick={room.details}><ListChecks/>Task details</button>
+    </>}>
+    {room.composer}
+  </VoiceRoom>
   return (
     <section className="worker-guide" aria-label="Your companion">
       <Companion
@@ -260,24 +285,23 @@ export function ReportSummary({
   pack: LivePack;
 }) {
   return (
-    <section className="card card-border bg-base-100">
-      <div className="card-body">
-        <h2 className="card-title">
-          {task.state === "Reviewed"
-            ? "Reviewed report"
-            : task.state === "Expert Review"
-              ? "Submitted report"
-              : "Report preview"}
-        </h2>
+    <section className="rb-book">
+      <ReportBanner label={task.synthetic?"Practice · "+task.code:task.code}
+        title={task.state==="Reviewed"?"Reviewed report":task.state==="Expert Review"?"Submitted report":"Report preview"}
+        count={pack.fields.filter(f=>task.fields[f.id]?.state==="confirmed").length} total={pack.fields.length}
+        files={task.evidence.filter(e=>!e.supersededBy).length}/>
+      {task.validation.filter(v=>v.result==="warn"||v.result==="fail").map(v=><p key={v.ruleId} className="rb-warning">{v.reason}</p>)}
+      {task.conflicts.filter(c=>!c.resolved).map(c=><p className="rb-warning" key={c.id}>Conflicting readings · {pack.fields.find(f=>f.id===c.fieldId)?.label||c.fieldId}</p>)}
+      <h3>Recorded observations</h3>
         {pack.fields.map((field) => {
           const entry = task.fields[field.id];
           const sources =
             entry?.derivedFrom ?? (entry?.evidenceId ? [entry.evidenceId] : []);
           return (
-            <div className="report-row" key={field.id}>
-              <strong>{field.label}</strong>
-              <span>
-                {entry?.state === "confirmed"
+            <div className="rb-row" key={field.id}>
+              <small>{field.label}</small>
+              <strong>
+                {entry?.value != null
                   ? (typeof entry.value === "boolean"
                       ? entry.value
                         ? "Yes"
@@ -286,12 +310,13 @@ export function ReportSummary({
                     " " +
                     (entry.unit ?? "")
                   : "Needs confirmation"}
-              </span>
-              <div>
+              </strong>
+              {entry?.state!=="confirmed"&&entry?.value!=null&&<small>Needs confirmation</small>}
+              <div className="rb-links">
                 {sources.map((id) => {
                   const source = task.evidence.find((e) => e.id === id);
-                  return source ? (
-                    <a key={id} href={"#proof-" + id}>
+                  return source && !source.supersededBy ? (
+                    <a className="rb-chip" key={id} href={"#proof-" + id}>
                       {source.label} · {id.slice(-6)}
                     </a>
                   ) : (
@@ -302,17 +327,6 @@ export function ReportSummary({
             </div>
           );
         })}
-        {task.validation
-          .filter((v) => v.result === "warn")
-          .map((v) => (
-            <p key={v.ruleId}>{v.reason}</p>
-          ))}
-        <p>
-          {task.evidence.length} evidence items ·{" "}
-          {task.conflicts.filter((c) => !c.resolved).length} unresolved
-          conflicts
-        </p>
-      </div>
     </section>
   );
 }

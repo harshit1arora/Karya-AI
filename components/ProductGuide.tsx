@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ArrowRight, ArrowUp } from "lucide-react";
 import { Brand } from "./Brand";
 const questions=[
- ["What do I need to start?", "Choose your profession during setup. In the doctor workspace, choose Mira or Arin and a voice. Tap the microphone once to start hands-free conversation."],
+ ["What do I need to start?", "Choose your profession during setup. Choose Mira or Arin and a voice, then open your task. You can type a note or use the microphone when available."],
  ["Can I interrupt the voice companion?", "Yes. With the microphone on, start speaking to interrupt. Your companion waits for a pause before replying."],
  ["Can I type a note instead of speaking?", "Yes. Open the copilot and enter your observation as text."],
  ["Can I mix Hindi and English?","Yes. You can speak a code-mixed field note and check the transcript before moving on. Typed notes are also available."],

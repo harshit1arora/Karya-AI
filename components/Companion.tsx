@@ -115,9 +115,16 @@ export function Companion({
         pupilY,
       );
     }
+    // Pause software rendering when the preview scrolls off screen.
+    const visibility = new IntersectionObserver(([entry]) => {
+      cancelAnimationFrame(id);
+      if (entry.isIntersecting) tick(performance.now());
+    });
+    visibility.observe(c);
     tick(performance.now());
     return () => {
       cancelAnimationFrame(id);
+      visibility.disconnect();
       window.removeEventListener("pointermove", follow, true);
       document.documentElement.removeEventListener("pointerleave", center);
       window.removeEventListener("blur", center);

@@ -1,0 +1,408 @@
+.space-shell {
+  min-height: 100svh;
+  background:
+    radial-gradient(ellipse at 78% 28%, #ffde0019, transparent 44%),
+    linear-gradient(#8484900d 1px, transparent 1px),
+    linear-gradient(90deg, #8484900d 1px, transparent 1px), var(--elevated);
+  background-size:
+    auto,
+    52px 52px,
+    52px 52px,
+    auto;
+  padding: 20px 0 42px;
+  color: var(--fg);
+  font-family: var(--display);
+  overflow-wrap: anywhere;
+}
+.space-shell button,
+.space-header button,
+.space-more summary {
+  cursor: pointer;
+}
+.space-shell button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.space-header,
+.space-header > div,
+.space-header .space-link,
+.space-header button,
+.space-switch,
+.space-tag,
+.space-action,
+.space-list li,
+.space-list small,
+.space-more,
+.space-more details > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.space-header {
+  width: min(1160px, 94%);
+  margin: 16px auto;
+  justify-content: space-between;
+  padding: 10px 13px 10px 20px;
+  border: 1px solid var(--line);
+  border-radius: 50px;
+  background: var(--surface);
+  box-shadow: 0 8px 28px #17171b10;
+  color: var(--fg);
+}
+.space-shell .space-header {
+  margin: 0 auto;
+}
+.space-brand {
+  display: flex;
+  white-space: nowrap;
+}
+.space-header form {
+  margin: 0;
+}
+body .space-header button,
+body .space-header .space-link {
+  border-radius: 40px;
+  justify-content: center;
+  height: 42px;
+  min-width: 42px;
+  color: inherit;
+  border: 1px solid var(--line);
+  padding: 0;
+}
+body .space-header .space-link {
+  background: var(--fg);
+  color: var(--bg);
+  padding: 0 18px;
+  font-weight: 600;
+  font-size: 15px;
+  gap: 6px;
+}
+body .space-header :is(button, .space-link):hover {
+  background: var(--yellow);
+  color: #181821;
+}
+.space-home {
+  width: min(1050px, 92%);
+  margin: 40px auto 0;
+}
+.space-tag,
+.role-intro > small {
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.space-tag:before {
+  content: "";
+  width: 28px;
+  height: 4px;
+  background: var(--yellow);
+}
+.space-greeting h1,
+.space-feature h2,
+.setup-card h1 {
+  font-size: clamp(34px, 4vw, 52px);
+  font-weight: 720;
+  line-height: 1.04;
+  letter-spacing: -0.045em;
+  margin: 9px 0 24px;
+}
+.space-feature {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 24px;
+  align-items: center;
+  padding: 30px 5%;
+  border-radius: 30px;
+  background:
+    radial-gradient(circle at 78% 50%, #ffe6001a, transparent 34%),
+    var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: 0 16px 44px #1616280a;
+}
+.role-intro > small {
+  display: inline-block;
+  padding: 6px 12px;
+  letter-spacing: 0.07em;
+  background: var(--elevated);
+  border-radius: 32px;
+}
+.space-feature h2 {
+  margin: 14px 0;
+  font-size: clamp(32px, 3.6vw, 48px);
+}
+.role-intro p,
+.setup-card p {
+  color: var(--muted);
+  font-size: 17px;
+  line-height: 1.55;
+  max-width: 50ch;
+}
+body .space-shell .space-action {
+  background: var(--yellow);
+  color: #1a1a21;
+  border-radius: 40px;
+  min-height: 52px;
+  font-size: 16px;
+  padding: 0 24px;
+  justify-content: center;
+  font-weight: 700;
+  gap: 18px;
+}
+.role-intro .space-action {
+  margin-top: 24px;
+  width: fit-content;
+}
+body .space-shell .space-action:hover:not(:disabled) {
+  background: #ffed52;
+  box-shadow: 0 6px 18px #bba50022;
+}
+.space-person {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-width: 0;
+}
+.space-bust {
+  width: min(100%, 265px);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 50% 50% 24px 24px;
+}
+.space-bust:before {
+  content: "";
+  position: absolute;
+  inset: 6% 0 0;
+  z-index: -1;
+  border-radius: 50% 50% 18px 18px;
+  background:
+    radial-gradient(#77510025 1px, transparent 1.3px) 0 0/10px 10px,
+    linear-gradient(140deg, #fff49b, #ffe600 60%, #ffc300);
+}
+.space-bust canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+  touch-action: pan-y;
+  cursor: grab;
+}
+.space-bust:focus-within {
+  outline: 3px solid var(--fg);
+}
+.space-switch,
+.space-person > strong {
+  z-index: 1;
+  margin-top: -15px;
+  padding: 4px;
+  border-radius: 40px;
+  border: 1px solid var(--line);
+  box-shadow: 0 8px 25px #17171a1a;
+  background: var(--surface);
+  gap: 3px;
+}
+.space-person > strong {
+  padding: 12px 22px;
+  font-size: 16px;
+}
+.space-switch button {
+  min-height: 40px;
+  padding: 0 20px;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 600;
+  border-radius: 32px;
+}
+.space-switch button[aria-pressed="true"] {
+  background: var(--fg);
+  color: var(--bg);
+}
+.space-list > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 32px 0 14px;
+  flex-wrap: wrap;
+}
+.space-list h2 {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+.space-list span,
+.space-list small {
+  font-size: 14px;
+  color: var(--muted);
+  font-weight: 450;
+}
+.space-list ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
+  gap: 12px;
+}
+.space-list li {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: 18px;
+  border-radius: 17px;
+  gap: 14px;
+  font-weight: 600;
+}
+.space-list b {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--elevated);
+  flex: none;
+}
+.space-list [aria-current] b {
+  background: var(--yellow);
+  color: #16161c;
+}
+.space-list small {
+  margin-top: 4px;
+  text-transform: capitalize;
+  gap: 5px;
+}
+.space-more {
+  margin-top: 22px;
+  gap: 12px 26px;
+  flex-wrap: wrap;
+  font-size: 15px;
+  color: var(--muted);
+}
+.space-more :is(a, button, summary) {
+  font-weight: 550;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  padding-block: 10px;
+}
+.space-more details > div {
+  flex-wrap: wrap;
+}
+.space-more label,
+.space-more select {
+  max-width: 100%;
+}
+.space-more select {
+  padding: 10px 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.space-shell [role="alert"],
+.space-home > [role="status"] {
+  background: var(--primary-soft);
+  color: var(--fg);
+  padding: 14px;
+  border-radius: 12px;
+  margin: 14px 0;
+}
+@media (max-width: 740px) {
+  .space-shell {
+    padding-top: 10px;
+  }
+  .space-header {
+    padding: 7px 8px 7px 12px;
+  }
+  .space-header > div {
+    gap: 4px;
+  }
+  .space-header .inline-flex {
+    font-size: 17px;
+    gap: 5px;
+  }
+  .space-header img {
+    width: 30px;
+  }
+  body .space-header .space-link {
+    padding: 0 12px;
+    font-size: 14px;
+  }
+  .space-home {
+    margin-top: 24px;
+  }
+  .space-feature {
+    grid-template-columns: 1fr;
+    gap: 16px;
+    padding: 20px;
+    border-radius: 22px;
+  }
+  .space-greeting h1 {
+    margin-bottom: 16px;
+  }
+  .space-feature .space-person {
+    grid-row: 1;
+  }
+  .space-bust {
+    width: 164px;
+  }
+  .space-feature h2 {
+    font-size: 30px;
+    margin: 9px 0;
+  }
+  .role-intro p {
+    font-size: 15px;
+  }
+  .role-intro .space-action {
+    width: 100%;
+    margin-top: 16px;
+  }
+  .space-list > div {
+    margin: 20px 0 10px;
+  }
+  .space-list li {
+    padding: 14px;
+  }
+  .space-list h2 {
+    font-size: 18px;
+  }
+  .space-list span {
+    font-size: 13px;
+  }
+}
+@media (max-width: 380px) {
+  .space-header .space-link svg {
+    display: none;
+  }
+  .space-header .inline-flex {
+    font-size: 15px;
+  }
+  .space-header img {
+    width: 26px;
+  }
+  .space-header {
+    width: 96%;
+  }
+  .space-more {
+    gap: 4px 14px;
+  }
+}
+
+.role-intro .space-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 11px;
+  margin: 4px 0 4px 10px;
+  border-radius: 24px;
+  background: #ffe600;
+  color: #25252d;
+  font-size: 13px;
+  font-weight: 700;
+}
+.role-intro .space-status::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  background: currentColor;
+  border-radius: 50%;
+}
+.role-intro .space-status[role="status"][data-approved] {
+  color: #07573a;
+  background: #c4f6dc;
+}

@@ -1,29 +1,52 @@
 "use client";
-
-import {WorkProfile} from "@/components/shell/AppShell";
-import {useContext, useState } from "react";
+import { WorkProfile } from "@/components/WorkerGuide";
+import { AccountFrame } from "@/components/Account";
+import { useContext, useState, useEffect } from "react";
 import {
-  Accessibility,
-  Check,
-  Cloud,
-  Database,
-  Languages,
   Moon,
-  RefreshCw,
-  Server,
   Sun,
+  Check,
+  ChevronRight,
+  Server,
+  Database,
+  ShieldCheck,
+  RefreshCw,
   Trash2,
 } from "lucide-react";
-import { Badge, Button, Card, CardHeader, KeyValue, Switch } from "@/components/ui";
 import { LANGS } from "@/lib/i18n";
 import { clearAll } from "@/lib/idb";
 import { useAppStore } from "@/store/useAppStore";
 import { BUILD_STAMP } from "@/lib/utils";
-import { cn } from "@/lib/utils";
 
+function Toggle({
+  label,
+  on,
+  change,
+}: {
+  label: string;
+  on: boolean;
+  change: (value: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="ka-toggle"
+      role="switch"
+      aria-checked={on}
+      aria-label={label}
+      onClick={() => change(!on)}
+    >
+      <span>{label}</span>
+      <i>{on && <Check size={13} />}</i>
+    </button>
+  );
+}
 export default function SettingsPage() {
-  const profile=useContext(WorkProfile);
-  const maintenance=profile?.profession==="Maintenance technician";
+  const profile = useContext(WorkProfile);
+  // Wait for device preferences before allowing edits to the server defaults.
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
+  const maintenance = profile?.profession === "Maintenance technician";
   const voice = useAppStore((s) => s.voice);
   const setVoice = useAppStore((s) => s.setVoice);
   const setLang = useAppStore((s) => s.setLang);
@@ -40,155 +63,197 @@ export default function SettingsPage() {
   const evidenceCount = tasks.reduce((a, t) => a + t.evidence.length, 0);
 
   return (
-    <div className="space-y-3">
-      <div>
-        <h1 className="text-[19px] font-semibold leading-tight tracking-[-0.025em] text-fg">Settings</h1>
-        <p className="mt-0.5 text-[13px] text-muted">
-          Language, accessibility, connectivity and data controls for this device.
-        </p>
+    <AccountFrame
+      settings
+      profile={profile ?? {}}
+      name={profile?.displayName || "My workspace"}
+    >
+      <div className="ka-title">
+        <h1>Settings</h1>
+        <p>These preferences apply to this device.</p>
       </div>
-
-      <div className="grid gap-3 lg:grid-cols-2">
-        <Card>
-          <CardHeader title="Language" subtitle="Changing language never loses task progress" icon={<Languages size={13} />} />
-          <div className="grid grid-cols-2 gap-1.5 p-3">
-            {LANGS.map((l) => (
-              <button
-                key={l.code}
-                disabled={!l.configured}
-                onClick={() => setLang(l.code)}
-                className={cn(
-                  "flex items-center justify-between rounded-lg border px-2 py-1.5 text-left",
-                  voice.lang === l.code ? "border-primary bg-primary-soft" : "border-line bg-surface",
-                  !l.configured && "cursor-not-allowed opacity-50",
-                )}
-              >
-                <div>
-                  <div className="text-[13.5px] font-medium text-fg">{l.native}</div>
-                  <div className="text-[10.5px] text-faint">{l.code}</div>
-                </div>
-                {voice.lang === l.code ? <Check size={13} className="text-primary" /> : null}
-                {!l.configured ? <Badge tone="neutral">n/a</Badge> : null}
-              </button>
-            ))}
-          </div>
-          <div className="border-t border-line px-3 py-2 text-[11px] leading-relaxed text-faint">
-            Languages marked n/a are not configured in this build. The app does not pretend to understand a
-            language it has no model for.
-          </div>
-        </Card>
-
-        <Card>
-          <CardHeader title="Accessibility" subtitle="For a noisy site, one hand and bright sunlight" icon={<Accessibility size={13} />} />
-          <div className="space-y-1 p-3">
-            {[
-              { k: "voiceFirst" as const, t: "Voice-first mode" },
-              { k: "spokenInstructions" as const, t: "Read checklist steps aloud" },
-              { k: "largeText" as const, t: "Large text" },
-              { k: "highContrast" as const, t: "High contrast" },
-              { k: "reducedMotion" as const, t: "Reduced motion" },
-              { k: "lowBandwidth" as const, t: "Low-bandwidth mode" },
-            ].map((row) => (
-              <div key={row.k} className="flex items-center justify-between rounded-lg border border-line px-2.5 py-1.5">
-                <span className="text-[12.5px] text-fg">{row.t}</span>
-                <Switch checked={voice[row.k]} onChange={(v) => setVoice({ [row.k]: v })} label={row.t} />
-              </div>
-            ))}
-            <div className="flex items-center justify-between rounded-lg border border-line px-2.5 py-1.5">
-              <span className="text-[12.5px] text-fg">Theme</span>
-              <div className="flex gap-1">
-                <Button size="sm" variant={theme === "light" ? "primary" : "ghost"} onClick={() => setTheme("light")}>
-                  <Sun size={11} /> Light
-                </Button>
-                <Button size="sm" variant={theme === "dark" ? "primary" : "ghost"} onClick={() => setTheme("dark")}>
-                  <Moon size={11} /> Dark
-                </Button>
-              </div>
+      <fieldset className="ka-controls" disabled={!ready}>
+        <section className="ka-pref">
+          <div className="ka-pair">
+            <h2>Appearance</h2>
+            <div className="ka-theme">
+              {(["light", "dark"] as const).map((mode) => (
+                <button
+                  key={mode}
+                  aria-pressed={mode === theme}
+                  onClick={() => setTheme(mode)}
+                >
+                  {mode === "light" ? (
+                    <>
+                      <Sun />
+                      Light
+                    </>
+                  ) : (
+                    <>
+                      <Moon />
+                      Dark
+                    </>
+                  )}
+                </button>
+              ))}
             </div>
           </div>
-        </Card>
-
-        <Card>
-          <CardHeader title="Connectivity and services" icon={<Server size={13} />} />
-          <div className="space-y-1 p-3">
-            <div className="flex items-center justify-between rounded-lg border border-line px-2.5 py-1.5">
-              <div>
-                <div className="text-[12.5px] text-fg">Simulate offline</div>
-                <div className="text-[10.5px] text-faint">Use local drafts. Submit manually when connected.</div>
-              </div>
-              <Switch checked={!online} onChange={(v) => setOnline(!v)} label="Simulate offline" />
-            </div>
-            <div className="rounded-lg border border-line p-2.5">
-              <div className="mb-1 flex items-center gap-1.5">
-                <Cloud size={11} className={liveApi ? "text-success" : "text-faint"} />
-                <span className="text-[12px] font-semibold text-fg">Sarvam AI</span>
-                <Badge tone={liveApi ? "success" : "warning"} dot>
-                  {liveApi ? "key configured server-side" : "demo pipeline"}
-                </Badge>
-              </div>
-              <KeyValue k="Speech-to-text" v="saaras:v4" mono />
-              <KeyValue k="Text-to-speech" v="bulbul:v3" mono />
-              <KeyValue k="Extraction" v="deterministic rule engine" />
-              <KeyValue k="Credentials" v="server-side only (.env.local)" />
-              <p className="mt-1.5 text-[10.5px] leading-relaxed text-faint">
-                If voice is unavailable, type your observation. No sample answer is substituted.
+          <label className="ka-pair">
+            <span>Checklist language</span>
+            <select
+              value={voice.lang}
+              onChange={(e) => {
+                const lang = LANGS.find((l) => l.code === e.target.value);
+                if (lang?.configured) setLang(lang.code);
+              }}
+            >
+              {LANGS.map((l) => (
+                <option key={l.code} value={l.code} disabled={!l.configured}>
+                  {l.native}
+                  {l.native !== l.label ? " · " + l.label : ""}
+                  {!l.configured ? " (unavailable)" : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+        </section>
+        <section className="ka-pref">
+          <h2>Voice & accessibility</h2>
+          {(
+            [
+              ["voiceFirst", "Voice-first mode"],
+              ["spokenInstructions", "Read checklist steps aloud"],
+              ["largeText", "Large text"],
+              ["highContrast", "High contrast"],
+              ["reducedMotion", "Reduced motion"],
+              ["lowBandwidth", "Low-bandwidth mode"],
+            ] as const
+          ).map(([key, label]) => (
+            <Toggle
+              key={key}
+              label={label}
+              on={voice[key]}
+              change={(v) => setVoice({ [key]: v })}
+            />
+          ))}
+        </section>
+        {!process.env.NEXT_PUBLIC_BACKEND_URL && (
+          <>
+            <details className="ka-pref">
+              <summary>
+                <Server />
+                Connectivity & services
+                <ChevronRight />
+              </summary>
+              <Toggle
+                label="Simulate offline"
+                on={!online}
+                change={(v) => setOnline(!v)}
+              />
+              <p>
+                Use local drafts and submit manually when connected. You can
+                type if voice is unavailable.
               </p>
-            </div>
-          </div>
-        </Card>
+              <dl>
+                {[
+                  [
+                    "Sarvam AI",
+                    liveApi ? "Key configured on server" : "Demo pipeline",
+                  ],
+                  ["Speech to text", "saaras:v4"],
+                  ["Text to speech", "bulbul:v3"],
+                  ["Extraction", "Deterministic rules"],
+                  ["Credentials", "Server-side only"],
+                ].map(([k, v]) => (
+                  <div key={k}>
+                    <dt>{k}</dt>
+                    <dd>{v}</dd>
+                  </div>
+                ))}
+              </dl>
+            </details>
+            <details className="ka-pref">
+              <summary>
+                <Database />
+                Data on this device
+                <ChevronRight />
+              </summary>
+              <dl>
+                {maintenance && (
+                  <>
+                    <div>
+                      <dt>Tasks in workspace</dt>
+                      <dd>{tasks.length}</dd>
+                    </div>
+                    <div>
+                      <dt>Evidence items</dt>
+                      <dd>{evidenceCount}</dd>
+                    </div>
+                  </>
+                )}
+                <div>
+                  <dt>Draft storage</dt>
+                  <dd>IndexedDB + localStorage</dd>
+                </div>
+                <div>
+                  <dt>Build</dt>
+                  <dd>{BUILD_STAMP}</dd>
+                </div>
+              </dl>
+              <p>
+                Drafts stay in this browser. Submission shares the report and
+                attachments with authorized reviewers. Live voice uses Sarvam.
+                Keep personal and patient information out of practice evidence.
+              </p>
+              <div className="ka-data">
+                {" "}
+                <button
+                  type="button"
 
-        <Card>
-          <CardHeader title="Data on this device" icon={<Database size={13} />} />
-          <div className="space-y-1.5 p-3">
-            {maintenance&&<><KeyValue k="Tasks in workspace" v={String(tasks.length)} />
-            <KeyValue k="Evidence items" v={String(evidenceCount)} /></>}
-            <KeyValue k="Draft storage" v="IndexedDB + localStorage" />
-            <KeyValue k="Build" v={BUILD_STAMP} mono />
-            <div className="mt-1 flex flex-wrap gap-1.5">
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={async () => {
-                  if(!window.confirm("Remove drafts and attachments from this browser? Unsynced work will be lost. Shared reports will stay on the server."))return;
-                  await clearAll();
-                  await useAppStore.persist.clearStorage();
-                  window.location.reload();
-                }}
-              >
-                <Trash2 size={11} /> Clear offline cache
-              </Button>
-              {maintenance&&<Button
-                size="sm"
-                variant={confirmReset ? "danger" : "secondary"}
-                onClick={() => {
-                  if (!confirmReset) {
-                    setConfirmReset(true);
-                    notify("Press again to reset the demo data", "warn");
-                    setTimeout(() => setConfirmReset(false), 4000);
-                    return;
-                  }
-                  resetDemo();
-                  setConfirmReset(false);
-                  notify("Demo data regenerated", "ok");
-                }}
-              >
-                <RefreshCw size={11} /> {confirmReset ? "Confirm reset" : "Reset demo data"}
-              </Button>}
-            </div>
-            <p className="mt-1 text-[10.5px] leading-relaxed text-faint">
-              These are practice tasks. Drafts stay in this browser. Submitting shares the report and attached files with authorized reviewers. Live voice uses Sarvam. Keep personal and patient information out of practice evidence.
-            </p>
-          </div>
-        </Card>
-      </div>
-
-      <Card className="flex flex-wrap items-center gap-2 px-3 py-2">
-        <Badge tone="saffron">Authority boundary</Badge>
-        <span className="text-[11.5px] text-muted">
-          This application documents observations and prepares evidence for review. It does not certify
-          feasibility, structural, electrical or fire safety, or give legal, financial or medical advice.
-        </span>
-      </Card>
-    </div>
+                  onClick={async () => {
+                    if (
+                      !window.confirm(
+                        "Remove drafts and attachments from this browser? Unsynced work will be lost. Shared reports will stay on the server.",
+                      )
+                    )
+                      return;
+                    await clearAll();
+                    await useAppStore.persist.clearStorage();
+                    window.location.reload();
+                  }}
+                >
+                  <Trash2 size={11} /> Clear offline cache
+                </button>
+                {maintenance && (
+                  <button
+                    type="button"
+                    data-confirm={confirmReset}
+                    onClick={() => {
+                      if (!confirmReset) {
+                        setConfirmReset(true);
+                        notify("Press again to reset the demo data", "warn");
+                        setTimeout(() => setConfirmReset(false), 4000);
+                        return;
+                      }
+                      resetDemo();
+                      setConfirmReset(false);
+                      notify("Demo data regenerated", "ok");
+                    }}
+                  >
+                    <RefreshCw size={11} />{" "}
+                    {confirmReset ? "Confirm reset" : "Reset demo data"}
+                  </button>
+                )}
+              </div>
+            </details>
+          </>
+        )}
+      </fieldset>
+      <p className="ka-boundary">
+        <ShieldCheck />
+        Kaarya records observations for expert review. It cannot certify safety
+        or feasibility or give medical, legal or financial advice.
+      </p>
+    </AccountFrame>
   );
 }
