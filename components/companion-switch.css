@@ -24,7 +24,7 @@ body .companionSwitch button[aria-pressed="true"] {
   background: #ffe600;
   color: #202024;
 }
-body .companionSwitch img {
+body .companionSwitch canvas {
   width: 32px;
   height: 32px;
   background: #ede8dd;
@@ -53,7 +53,7 @@ body .companionSwitch button:focus-visible {
     min-height: 36px;
     padding: 3px 11px 3px 4px;
   }
-  body .companionSwitch img {
+  body .companionSwitch canvas {
     width: 28px;
     height: 28px;
   }

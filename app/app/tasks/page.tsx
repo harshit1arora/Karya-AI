@@ -34,7 +34,7 @@ export default function TasksPage(){
        setActiveTask(task.id);
        setCurrentStep(task.id,step.id);
        if(task.state==="Assigned")setTaskState(task.id,"In Progress");
-       router.push("/app/copilot");
+       router.push("/app/copilot?view=previous");
     }}>{fresh?"Start":"Continue"} <ArrowRight size={16}/></button>:<Link className="worker-button" href={"/app/dossiers/"+task.id}>Open report</Link>}
    </article>;
  })}

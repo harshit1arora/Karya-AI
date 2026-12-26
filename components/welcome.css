@@ -148,7 +148,8 @@
   right: 12px;
   top: 12px;
 }
-.character img {
+.character canvas {
+  height:auto;
   width: clamp(82px, 14vw, 175px);
   aspect-ratio: 1;
   object-fit: contain;

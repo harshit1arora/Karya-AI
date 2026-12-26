@@ -1,5 +1,6 @@
 "use client";
 
+import { roleTasks } from "@/lib/role-tasks";
 import { WorkerGuide, WorkProfile, ReportSummary } from "@/components/WorkerGuide";
 import { useContext, useCallback, useEffect, useRef, useState } from "react";
 import { enqueueCommand, queuedCommands, removeQueuedCommand, replaceQueuedCommand, type QueuedCommand } from "@/lib/idb";
@@ -32,6 +33,7 @@ function useDraft<T>(key: string, empty: T) {
 
 export default function LiveWorkspace() {
   const profile = useContext(WorkProfile);
+  const focus = profile?.profession ? roleTasks(profile.profession) : undefined;
   const [validation,setValidation] = useState<{id:string;version:number;ready:boolean}>();
   const [editing,setEditing] = useState("");
   const [identity, setIdentity] = useState<Identity | null>(null);
@@ -104,6 +106,10 @@ export default function LiveWorkspace() {
       request<Identity>("/api/v1/me"), request<PackSummary[]>("/api/v1/packs"),
       request<LiveTask[]>("/api/v1/tasks"),
     ]);
+    if (me.role==="worker" && focus) {
+      const match = (t:LiveTask) => Number(focus.matches.test(t.title+" "+(packList.find(p=>p.id===t.packId&&p.version===t.packVersion)?.title??"")));
+      taskList.sort((a,b)=>match(b)-match(a));
+    }
     setIdentity(me); setPacks(packList); setTasks(taskList);
     setUsers(me.role === "admin" ? await request<UserSummary[]>("/api/v1/users") : []);
     const id = taskList.find(t=>t.id===selectedId)?.id ??
@@ -112,7 +118,7 @@ export default function LiveWorkspace() {
     if (id) await selectTask(id);
     else { setTask(null); setPack(null); }
     await refreshQueue(me.id);
-  }, [selectTask]);
+  }, [selectTask,focus]);
 
   useEffect(() => {
     if (configured()) void refresh().catch((e) => setError(message(e)));
@@ -427,9 +433,10 @@ export default function LiveWorkspace() {
           <div className="grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)] assignment-grid">
             <div className="card card-border h-fit bg-base-100"><div className="card-body">
               <h2 className="card-title">Tasks</h2>
+              {identity.role==="worker" && focus && <p className="text-sm">{focus.tip}</p>}
               {tasks.length === 0 && <p className="text-sm">No tasks assigned yet.</p>}
               {tasks.map((item) => <button key={item.id} disabled={busy || recording} aria-pressed={task?.id===item.id} className={`btn justify-start text-left ${task?.id === item.id ? "btn-primary" : ""}`}
-                onClick={() => void selectTask(item.id).catch((e) => setError(message(e)))}>{item.code} · {item.state}</button>)}
+                onClick={() => void selectTask(item.id).catch((e) => setError(message(e)))}>{identity.role==="worker" && focus ? <span className="whitespace-normal">{item.title}<br/>{item.code} · {item.state}</span> : <>{item.code} · {item.state}</>}</button>)}
             </div></div>
 
             {switching && <p role="status">Opening task…</p>}

@@ -8,7 +8,7 @@ import {Assignment} from "../Assignment";
 import {organizerPacks} from "@/lib/organizer";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import {
   Home,
   ClipboardList,
@@ -19,6 +19,8 @@ import {
   FlaskConical,
   History,
 } from "lucide-react";
+import { RoleHome } from "../RoleHome";
+import { practiceFor } from "@/lib/organizer";
 import { RoleArea } from "../RoleArea";
 import { TASK_PACK } from "@/lib/taskpack";
 import { Brand } from "@/components/Brand";
@@ -55,10 +57,15 @@ export function AppShell({
 }) {
   const path = usePathname();
   const connected = !!process.env.NEXT_PUBLIC_BACKEND_URL;
-  const [packId,selectPack]=useState(organizerPacks[0]?.id);
-  const [legacy,setLegacy]=useState(false);
+  const params=useSearchParams();
+  const [selection,choose]=useState<{role:string,id:string}>();
+  const selectPack=(id:string)=>choose({role:profile.profession,id});
+  const packId=selection?.role===profile.profession?selection.id:practiceFor(profile.profession).id;
+  const home=!connected&&(path==="/app"||path==="/app/tasks")&&params.get("view")!=="previous";
+  const [legacy,setLegacy]=useState(params.get("view")==="previous");
   const [companion,setCompanion]=useState(profile.character);
-  useEffect(()=>{setLegacy(false)},[path]);
+  useEffect(()=>{setLegacy(params.get("view")==="previous");},[path,params]);
+  useEffect(()=>{if(path!=="/app/copilot")choose(undefined)},[path]);
   useEffect(()=>{setCompanion(profile.character)},[profile.character]);
   const pack=organizerPacks.find(row=>row.id===packId);
   useEffect(() => {
@@ -129,11 +136,11 @@ export function AppShell({
     };
   }, [booted, connected, id, path, profile.profession]);
   if(path==="/app/copilot"&&pack&&!legacy){
-    return <main>
+    return <WorkProfile.Provider value={profile}><main>
       <Assignment key={pack.id} pack={pack} bot={companion==="Arin"?"Arin":"Mira"}
         back={()=>setLegacy(true)}
         studio={{selectPack,changeCompanion:setCompanion,alternate:profile.profession==="Doctor"?"Case notes":"My assignment",voice:profile.voice}}/>
-    </main>
+    </main></WorkProfile.Provider>
   }
   const scoped =
     profile.profession !== "Maintenance technician" &&
@@ -153,7 +160,7 @@ export function AppShell({
   ];
   return (
     <div className="worker-layout">
-      {!(scoped && profile.profession === "Doctor") && (
+      {(home || !(scoped && profile.profession === "Doctor")) && (
         <aside className="worker-side">
           <Link className="side-brand" href="/app">
             <Brand />
@@ -187,7 +194,7 @@ export function AppShell({
       <main className="worker-content">
         <WorkProfile.Provider value={profile}>
           {path==="/app/copilot"&&legacy&&profile.profession!=="Doctor"&&<button onClick={()=>setLegacy(false)}>Open organizer checklist</button>}
-          {scoped ? (
+          {home ? <RoleHome key={profile.profession} profile={profile} name={name} companion={companion} change={setCompanion} callNumber={callNumber} /> : scoped ? (
             <RoleArea
               openChecklist={path==="/app/copilot"?()=>setLegacy(false):undefined}
               companion={path==="/app/copilot"?companion:undefined}

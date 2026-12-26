@@ -1,4 +1,6 @@
 "use client";
+import { professionOf } from "@/lib/professions";
+import { kits } from "@/lib/wardrobe";
 import { useEffect, useRef, type RefObject } from "react";
 import {
   gesture,
@@ -8,13 +10,16 @@ import {
 } from "@/lib/portrait";
 export function Companion({
   name,
+  profession = "Doctor",
   mouth,
   expression = "rest",
 }: {
   expression?: Expression;
   name: string;
+  profession?: string;
   mouth: RefObject<Articulation>;
 }) {
+  const role = professionOf(profession);
   const mood = useRef(expression);
   useEffect(() => {
     mood.current = expression;
@@ -27,7 +32,7 @@ export function Companion({
     const c = canvas.current!,
       ctx = c.getContext("2d");
     if (!ctx) return;
-    const draw = portrait(ctx, c.width);
+    const draw = portrait(ctx, c.width, role);
     const quiet = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const center = () => {
       look.current = { x: 0, y: 0 };
@@ -117,7 +122,7 @@ export function Companion({
       document.documentElement.removeEventListener("pointerleave", center);
       window.removeEventListener("blur", center);
     };
-  }, [name, mouth]);
+  }, [name, mouth, role]);
   return (
     <canvas
       ref={canvas}
@@ -125,7 +130,7 @@ export function Companion({
       height={400}
       tabIndex={0}
       aria-label={
-        name +
+        name + " · " + role + " · " + kits[role].tool +
         " • drag to rotate 360 degrees, arrow keys to turn, Home to face forward"
       }
       onPointerDown={(e) => {
@@ -163,4 +168,14 @@ export function Companion({
       }}
     />
   );
+}
+
+// Render once per selection so small previews never run animation loops.
+export function KitPreview({name,profession}:{name:string;profession?:string}){
+ const avatar=useRef<HTMLCanvasElement>(null);
+ useEffect(()=>{
+  const ctx=avatar.current?.getContext("2d");
+  if(ctx) portrait(ctx,180,professionOf(profession??""))(name==="Mira",0,0,{open:0,round:0},0,true);
+ },[name,profession]);
+ return <canvas aria-hidden="true" ref={avatar} width={180} height={180}/>;
 }

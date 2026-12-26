@@ -1,5 +1,7 @@
 import { verdictFor } from "./image-quality";
 import { z } from "zod";
+import { practiceByRole } from "./practice";
+import { professionOf } from "./professions";
 import registry from "../packs/organizer.json";
 import type { Task, TaskPack, RuleOutcome } from "./types";
 
@@ -200,7 +202,12 @@ export function compilePack(raw: unknown): Pack {
     escalationTriggers: [],
   };
 }
-export const organizerPacks = registry.map(compilePack);
+const registered=registry.map(compilePack);
+const practices=new Map(Object.values(practiceByRole).map(spec=>[spec.id,compilePack(spec)]));
+export const organizerPacks = [...registered,...practices.values()];
+export function practiceFor(role:string){
+ return registered.find(pack=>!pack.synthetic) ?? practices.get(practiceByRole[professionOf(role)].id)!;
+}
 if (new Set(organizerPacks.map((p) => p.id)).size !== organizerPacks.length)
   throw Error("Duplicate organizer pack version");
 export const organizerPack = (id: string) =>

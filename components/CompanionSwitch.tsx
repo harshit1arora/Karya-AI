@@ -1,4 +1,5 @@
 "use client";
+import { KitPreview } from "./Companion";
 import { useState } from "react";
 import { workspaceId } from "@/lib/workspace-key";
 import "./companion-switch.css";
@@ -27,10 +28,12 @@ export function useSessionVoice(ready: boolean) {
 }
 
 export function CompanionSwitch({
+  profession,
   active,
   disabled,
   onChange,
 }: {
+  profession?: string;
   active: string;
   disabled: boolean;
   onChange: (name: "Mira" | "Arin") => void;
@@ -47,7 +50,7 @@ export function CompanionSwitch({
             if (active !== name) onChange(name);
           }}
         >
-          <img alt="" src={"/studio/" + name + ".webp"} />
+          <KitPreview name={name} profession={profession} />
           {name}
         </button>
       ))}

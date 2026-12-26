@@ -1389,7 +1389,7 @@ export function Doctor({
       <div className="ridge" />
       <div className="ridge near" />
       <header>
-        <CompanionSwitch active={character} disabled={locked} onChange={next=>{
+        <CompanionSwitch profession={profile?.profession} active={character} disabled={locked} onChange={next=>{
           stop();
           permission.current=null;
           setCharacter(next);onSwitch?.(next);
@@ -1542,6 +1542,7 @@ export function Doctor({
         <div className="figure">
           <div className="aura" aria-hidden="true" />
           <Companion
+            profession={profile.profession}
             name={character}
             mouth={mouth}
             expression={expression}

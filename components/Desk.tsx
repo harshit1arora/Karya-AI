@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useRef } from "react";
+import { Companion } from "./Companion";
 import { ArrowRight, Phone } from "lucide-react";
 import type { Profile } from "@/lib/professions";
 import { professionOf } from "@/lib/professions";
@@ -22,7 +23,7 @@ export function Desk({
   onStart?: () => void;
   list?: boolean;
 }) {
-  const [angle, turn] = useState(0);
+  const mouth=useRef({open:0, round:0});
   const role = professionOf(profile.profession),
     job = jobs[role],
     pump = job.key === "pump";
@@ -50,20 +51,7 @@ export function Desk({
             <Link href="/app/profile">{role} · Edit profile</Link>
             <h1>Hello, {name.split(" ")[0]}</h1>
           </div>
-          <button
-            className="portrait"
-            type="button"
-
-            aria-label={"Turn " + role + " avatar"}
-            onClick={() => turn((angle + 1) % 3)}
-          >
-            <img
-              width="340"
-              height="340"
-              src={"/workers/" + job.key + "-" + angle + ".webp"}
-              alt={role + " avatar"}
-            />
-          </button>
+          <div className="portrait"><Companion name={profile.character} profession={role} mouth={mouth}/></div>
         </header>
       )}
       <article>
@@ -107,7 +95,7 @@ export function Desk({
           href={
             pump && done === total
               ? "/app/dossiers/" + task?.id
-              : "/app/copilot"
+              : "/app/copilot?view=previous"
           }
           onClick={onStart}
         >
@@ -123,7 +111,7 @@ export function Desk({
       </article>
       {!list && (
         <footer>
-          <Link href="/app/tasks">My tasks</Link>
+          <Link href="/app/tasks?view=previous">My tasks</Link>
           {callNumber && (
             <a href={"tel:" + callNumber}>
               <Phone size={16} /> Call copilot

@@ -1,5 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { useContext } from "react";
+import { WorkProfile } from "./WorkerGuide";
 import { stage, turn, type Cursor } from "@/lib/task-talk";
 import {ThemeSwitch} from "./ThemeSwitch";
 import Link from "next/link";
@@ -44,6 +46,7 @@ export function TaskTalk({
   upload: (slot: ReturnType<typeof slots>[number], file: File) => Promise<void>;
   back: () => void;
 }) {
+  const profile=useContext(WorkProfile);
   const ready = useAppStore((s) => s.liveApi);
   const [name,setName]=useState(initialName);
   const [cloud, setCloud] = useSessionVoice(ready);
@@ -399,7 +402,7 @@ export function TaskTalk({
         <ThemeSwitch/>
         <Chats name={name} topic={p.title} lines={lines} />
       </div>
-      <CompanionSwitch active={name} disabled={busy||working} onChange={next=>{
+      <CompanionSwitch profession={profile?.profession} active={name} disabled={busy||working} onChange={next=>{
         stop();
         setName(next);studio?.changeCompanion(next);
         move(old=>({...old,pending:false}));
@@ -414,6 +417,7 @@ export function TaskTalk({
       <div className="checkStage">
         <div className="actor">
         <Companion
+          profession={profile?.profession ?? "Other field work"}
           name={name}
           mouth={mouth}
           expression={

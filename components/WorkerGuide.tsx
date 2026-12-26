@@ -183,6 +183,7 @@ export function WorkerGuide({
   return (
     <section className="worker-guide" aria-label="Your companion">
       <Companion
+        profession={profile?.profession ?? "Other field work"}
         name={name}
         mouth={mouth}
         expression={
@@ -191,7 +192,7 @@ export function WorkerGuide({
       />
       <div>
         <small>
-          Hi, I’m {name}
+          Hi, I’m {name}{profile?.profession && ' / ' + profile.profession}
           {task ? "  /  " + task.code : ""}
         </small>
         <h2>

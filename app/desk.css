@@ -50,6 +50,7 @@
   color: #162c2e;
   border-radius: 50%;
 }
+.desk .portrait canvas { width: 100%; height: auto; min-width: 0; }
 .desk article {
   padding: clamp(18px, 4vw, 42px);
   background: var(--surface);

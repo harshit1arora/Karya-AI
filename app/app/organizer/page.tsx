@@ -2,7 +2,9 @@
 import {Assignment} from "@/components/Assignment";
 import {useState} from "react";
 import {ArrowRight, Upload} from "lucide-react";
-import {compilePack,organizerPacks,type Pack} from "@/lib/organizer";
+import {useContext} from "react";
+import {WorkProfile} from "@/components/WorkerGuide";
+import {practiceFor,compilePack,organizerPacks,type Pack} from "@/lib/organizer";
 import "./organizer.css";
 
 function download(name: string, data: unknown) {
@@ -15,6 +17,8 @@ function download(name: string, data: unknown) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 export default function Organizer() {
+  const role=useContext(WorkProfile)?.profession;
+  const first=practiceFor(role || "");
   const [bot,setBot]=useState("");
   const [selected, choose] = useState<Pack>(),
     [error, tell] = useState("");
@@ -40,7 +44,7 @@ export default function Organizer() {
             Choose a checklist. Your progress is saved on this device after each
             step.
           </p>
-          {organizerPacks.map((p) => (
+          {[first,...organizerPacks.filter(p=>p!==first)].map((p) => (
             <section key={p.id}>
               <small>
                 {p.synthetic ? "PRACTICE · " : ""}

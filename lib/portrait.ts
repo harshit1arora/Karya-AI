@@ -1,3 +1,5 @@
+import { kits, headwear, uniform } from "./wardrobe";
+import type { Profession } from "./professions";
 // Orthographic ellipsoids, with per-pixel depth testing and analytic surface normals.
 // The software path also works in webviews with GPU acceleration disabled.
 export type Expression =
@@ -26,7 +28,7 @@ export function gesture({ at = 0, duration = 0, turn = 0 }: Articulation) {
     t < 0.38 ? smooth(t / 0.38) : t < 0.54 ? 1 : 1 - smooth((t - 0.54) / 0.46);
   return ((turn + cycle) % 2 ? -1 : 1) * rise;
 }
-export function portrait(ctx: CanvasRenderingContext2D, size: number) {
+export function portrait(ctx: CanvasRenderingContext2D, size: number, role: Profession = "Doctor") {
   const pixels = ctx.createImageData(size, size),
     rgba = pixels.data,
     depth = new Float32Array(size * size);
@@ -195,17 +197,17 @@ export function portrait(ctx: CanvasRenderingContext2D, size: number) {
     }
     const hair = female ? 0x321d24 : 0x211d24,
       skin = female ? 0xe29a73 : 0xcf885f,
-      scrub = female ? 0x904667 : 0x196b71,
-      cloth = 0xfffaf4,
+      scrub = role==="Doctor" ? (female ? 0x904667 : 0x196b71) : kits[role].shirt,
+      cloth = kits[role].jacket,
       steel = 0xa7bcc9,
       ink = 0x282433;
     // Coat, sleeves, scrubs and stethoscope
-    oval(0, 239, 0, 92, 72, 40, 0xeee7ec);
+    oval(0, 239, 0, 92, 72, 40, role==="Doctor"?0xeee7ec:cloth);
     for (const side of [-1, 1]) oval(side * 76, 236, -2, 26, 49, 32, cloth);
     // A single palm-up gesture. The elbow leads, then the wrist opens toward
     // the chest. Fingers follow a shallow curve instead of pointing straight up.
     if (!quiet && Math.abs(lift) > 0.02) {
-      const side = Math.sign(lift),
+      const side = role==="Doctor"?Math.sign(lift):(female?1:-1),
         amount = Math.abs(lift);
       const beat = Math.sin((speech.at ?? 0) * 4.2) * amount;
       const x = side * (78 - 17 * amount + 3 * beat),
@@ -255,9 +257,11 @@ export function portrait(ctx: CanvasRenderingContext2D, size: number) {
         skin,
       );
     }
-    oval(0, 215, 26, 38, 54, 19, scrub);
+    oval(0, 225, 26, 38, 49, 19, scrub);
     oval(0, 165, 3, 24, 32, 23, skin);
-    oval(0, 180, 18, 20, 12, 14, skin);
+    oval(0, 175, 14, 23, 17, 14, skin);
+    if(role!=="Doctor") uniform(role,oval,strand,skin,female?-1:1);
+    else {
     for (const s of [-1, 1]) {
       oval(s * 51, 213, 17, 29, 41, 22, cloth);
       strand(
@@ -296,6 +300,7 @@ export function portrait(ctx: CanvasRenderingContext2D, size: number) {
     oval(49, 218, 48, 13, 13, 5, steel, 0.6);
     oval(49, 218, 52, 10, 10, 3, ink);
     oval(49, 218, 55, 7, 7, 2, steel, 0.5);
+    }
     pitchSin = Math.sin(vertical * 0.215);
     pitchCos = Math.cos(vertical * 0.215);
     const head =
@@ -494,8 +499,8 @@ export function portrait(ctx: CanvasRenderingContext2D, size: number) {
       if (female) oval(s * 55, 120, 9, 3.5, 5, 3.5, 0xffcf73, 0.56);
     }
     if (female) {
-      oval(-17, 54, 19, 39, 30, 33, hair, 0.05);
-      oval(34, 59, 15, 23, 32, 27, hair, 0.055);
+      if(!kits[role].hat) oval(-17, 54, 19, 39, 30, 33, hair, 0.05);
+      if(!kits[role].hat) oval(34, 59, 15, 23, 32, 27, hair, 0.055);
       for (const side of [-1, 1]) {
         strand(
           [
@@ -508,11 +513,12 @@ export function portrait(ctx: CanvasRenderingContext2D, size: number) {
           hair,
         );
       }
-    } else {
+    } else if (!kits[role].hat) {
       oval(-6, 41, 11, 48, 28, 40, hair, 0.095);
       oval(18, 38, 21, 34, 23, 34, hair, 0.08);
       oval(-34, 50, 8, 21, 29, 26, hair, 0.055);
     }
+    headwear(role,oval,strand);
     // Ambient shading at depth boundaries
     for (let p = size * 5 + 4; p < depth.length; p++)
       if (depth[p] > -290) {

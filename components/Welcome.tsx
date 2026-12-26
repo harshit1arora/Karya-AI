@@ -1,4 +1,5 @@
 "use client";
+import { KitPreview } from "./Companion";
 import { ThemeSwitch } from "@/components/ThemeSwitch";
 import { useRef, useState } from "react";
 import {
@@ -169,7 +170,7 @@ export function Welcome({
                       >
                         {q.key === "profession" && <Icon size={19} />}
                         {q.key === "character" && (
-                          <img alt="" src={"/studio/" + v + ".webp"} />
+                          <KitPreview name={v} profession={answers.profession} />
                         )}
                         <span>
                           {v}
